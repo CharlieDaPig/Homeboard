@@ -849,7 +849,7 @@
         h('li', null, 'Click Calendar, then "Shared calendars".'),
         h('li', null, 'Under "Publish a calendar", pick your calendar, choose to share all details, and click Publish.'),
         h('li', null, 'Copy the ICS link (not the HTML one) and paste it above.')),
-      h('p', { class: 'muted small-text' }, 'A school or work account may hide this option. If a link ever leaks, press "Reset" next to it in Google Calendar, or unpublish and publish again in Outlook. Then remove the old calendar here and add the new link.'));
+      h('p', { class: 'muted small-text' }, 'A school or work account may hide this option.'));
   }
 
   function todoistGuide() {
