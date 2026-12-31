@@ -54,7 +54,12 @@ HASH="$(openssl passwd -6 homeboard)"
 in_image /usr/lib/userconf-pi/userconf "$PI_USER" "$HASH"
 echo homeboard >"$ROOT/etc/hostname"
 touch "$ROOT/etc/homeboard-image" # the dashboard then knows which password to show for remote login
-in_image systemctl disable ssh 2>/dev/null || true
+echo "machine-id: $(cat "$ROOT/etc/machine-id" 2>/dev/null || echo missing)"; cat "$ROOT"/{etc,usr/lib}/systemd/system-preset/*.preset 2>/dev/null | grep -v '^#' || true
+in_image systemctl disable ssh.service || true
+in_image systemctl mask userconfig.service # Raspberry Pi OS's own first-start questions
+# On its very first start systemd switches services on or off again according to its presets, so say it there too.
+mkdir -p "$ROOT/etc/systemd/system-preset"
+printf 'disable ssh.service\ndisable ssh.socket\ndisable userconfig.service\n' >"$ROOT/etc/systemd/system-preset/00-homeboard.preset"
 sed -i 's/^127\.0\.1\.1.*/127.0.1.1\thomeboard/' "$ROOT/etc/hosts"
 [ -d "$ROOT/etc/cloud/cloud.cfg.d" ] && echo 'preserve_hostname: true' >"$ROOT/etc/cloud/cloud.cfg.d/99-homeboard.cfg"
 sed -i 's/^XKBLAYOUT=.*/XKBLAYOUT="us"/' "$ROOT/etc/default/keyboard"

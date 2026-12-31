@@ -28,11 +28,18 @@ check "homeboard.local leads to the dashboard" '[ "$(inside curl -s -o /dev/null
 check "may set up the Wi-Fi" 'inside runuser -u homeboard -- sudo -n -l /usr/bin/nmcli radio wifi on >/dev/null'
 check "may set the Wi-Fi country" 'inside runuser -u homeboard -- sudo -n -l /usr/bin/raspi-config nonint do_wifi_country US >/dev/null'
 check "may set the time zone" 'inside runuser -u homeboard -- sudo -n -l /usr/bin/timedatectl set-timezone Europe/Paris >/dev/null'
+if [ "$(inside systemctl is-active ssh)" = active ]; then # say who switched it on
+  inside systemctl status ssh --no-pager -n 0 || true
+  inside find /etc/systemd/system -name '*ssh*' -exec ls -l {} + || true
+  inside journalctl -b --no-pager | grep -iE 'ssh|preset|first boot|cloud-init' | head -40 || true
+fi
 check "remote login starts off" '[ "$(inside systemctl is-active ssh)" != active ]'
 ssh_to() { inside curl -s -X PUT -H "x-requested-with: homeboard" -d "{\"on\":$1}" http://localhost:3000/admin/api/ssh; }
 check "the dashboard turns remote login on" 'ssh_to true | grep -q "\"on\":true"'
 check "the dashboard turns remote login off" 'ssh_to false | grep -q "\"on\":false"'
 check "network programs are running" 'inside systemctl is-active NetworkManager avahi-daemon'
-check "no first-start questions from Raspberry Pi OS" '! inside systemctl is-enabled userconfig 2>/dev/null | grep -qx enabled'
+check "no first-start questions from Raspberry Pi OS" '! inside systemctl is-enabled userconfig 2>/dev/null | grep -qx enabled && [ "$(inside systemctl is-active userconfig)" != active ]'
+check "still signs in as homeboard after the first start" 'inside grep -q "^autologin-user=homeboard" /etc/lightdm/lightdm.conf && [ "$(inside id -u homeboard)" = 1000 ]'
+check "still called homeboard after the first start" '[ "$(inside hostname)" = homeboard ]'
 inside systemctl --failed --no-pager || true
 [ "$fail" = 0 ]
