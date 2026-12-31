@@ -318,6 +318,7 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         }
         try {
           const saved = await backgrounds.saveUpload(folder(), name, req);
+          backgrounds.setCrop(saved, null); // left over from an older picture with the same name
           console.log(`Background added: ${saved}`);
           broadcast('backgrounds');
           return json(res, 200, { ok: true, name: saved });
@@ -341,9 +342,20 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         } catch (err) {
           return fail(res, 500, `Could not delete: ${err.code || err.message}`);
         }
+        backgrounds.setCrop(name, null);
         console.log(`Background removed: ${name}`);
         broadcast('backgrounds');
         return json(res, 200, { ok: true });
+      }
+
+      if (method === 'POST' && path === '/actions/crop-background') {
+        const body = await readJson(req);
+        if (!backgrounds.list(folder()).images.some((i) => i.name === body.name)) return fail(res, 404, 'No such image.');
+        const crop = body.crop ? backgrounds.cleanCrop(body.crop) : null;
+        if (body.crop && !crop) return fail(res, 400, 'That crop is not valid.');
+        backgrounds.setCrop(body.name, crop);
+        broadcast('backgrounds');
+        return json(res, 200, { ok: true, crop });
       }
 
       // ---- screen power: schedule and on/off now ----
@@ -459,7 +471,7 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         if (!file || !fs.existsSync(file)) return fail(res, 404, 'No such image.');
         const item = backgrounds.list(folder()).images.find((i) => i.name === body.name);
         if (!item) return fail(res, 404, 'That file is not a displayable image.');
-        broadcast('show-bg', { url: item.url });
+        broadcast('show-bg', { url: item.url, crop: item.crop });
         return json(res, 200, { ok: true, screens: screenCount() });
       }
       if (method === 'POST' && path === '/actions/restart') {

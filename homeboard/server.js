@@ -184,7 +184,7 @@ async function handleApi(req, res, url) {
 
   if (route === '/api/backgrounds') {
     const list = backgrounds.list(backgrounds.resolveFolder(c.backgrounds.folder));
-    return send(res, 200, { images: list.images.map((i) => ({ name: i.name, url: i.url })), showing: state.screen ? state.screen.background : null });
+    return send(res, 200, { images: list.images.map((i) => ({ name: i.name, url: i.url, crop: i.crop })), showing: state.screen ? state.screen.background : null });
   }
 
   if (route === '/api/events') {

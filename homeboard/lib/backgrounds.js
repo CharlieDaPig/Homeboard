@@ -1,10 +1,10 @@
 'use strict';
-// The folder of background images: find it, list it, save uploads safely, delete.
+// The folder of background images: find it, list it, save uploads safely, delete, and remember how each one is cropped.
 const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
-const { ROOT } = require('./config');
+const { ROOT, DATA_DIR } = require('./config');
 
 const SHOWN = new Set(['.jpg', '.jpeg', '.png', '.webp', '.svg']); // what the screen can display
 const UPLOADABLE = new Set(['.jpg', '.jpeg', '.png', '.webp']); // what the dashboard accepts (no SVG: it can carry scripts)
@@ -30,7 +30,38 @@ function ensureFolder(folder) {
   }
 }
 
+// How each picture is cropped, by file name. The pictures themselves are never changed.
+// zoom: 1 = just fills the screen. x, y: which part shows, 0 to 100 as in CSS background-position.
+const CROPS = path.join(DATA_DIR, 'crops.json');
+function readCrops() {
+  try {
+    return JSON.parse(fs.readFileSync(CROPS, 'utf8')) || {};
+  } catch {
+    return {}; // nothing cropped yet
+  }
+}
+
+// Check a crop sent by the dashboard: null if it makes no sense.
+function cleanCrop(c) {
+  const ok = (v, min, max) => typeof v === 'number' && v >= min && v <= max;
+  if (!c || !ok(c.x, 0, 100) || !ok(c.y, 0, 100) || !ok(c.zoom, 1, 4)) return null;
+  const round = (v) => Math.round(v * 100) / 100;
+  return { x: round(c.x), y: round(c.y), zoom: round(c.zoom) };
+}
+
+// crop = null goes back to the normal, centred picture.
+function setCrop(name, crop) {
+  const crops = readCrops();
+  if (!crop && !crops[name]) return;
+  if (crop) crops[name] = crop;
+  else delete crops[name];
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(`${CROPS}.tmp`, JSON.stringify(crops, null, 2), { mode: 0o600 });
+  fs.renameSync(`${CROPS}.tmp`, CROPS);
+}
+
 function list(folder) {
+  const crops = readCrops();
   const images = [];
   const skipped = [];
   let names = [];
@@ -49,7 +80,7 @@ function list(folder) {
     }
     if (!st.isFile()) continue;
     const ext = path.extname(name).toLowerCase();
-    if (SHOWN.has(ext)) images.push({ name, size: st.size, mtime: Math.round(st.mtimeMs), url: `/backgrounds/${encodeURIComponent(name)}?v=${Math.round(st.mtimeMs)}` });
+    if (SHOWN.has(ext)) images.push({ name, size: st.size, mtime: Math.round(st.mtimeMs), url: `/backgrounds/${encodeURIComponent(name)}?v=${Math.round(st.mtimeMs)}`, crop: crops[name] || null });
     else skipped.push(name);
   }
   return { images, skipped, readable: true };
@@ -165,4 +196,4 @@ function saveUpload(folder, rawName, req) {
   });
 }
 
-module.exports = { resolveFolder, ensureFolder, list, pathFor, saveUpload, safeName, looksLikeImage, MIME, MAX_UPLOAD };
+module.exports = { resolveFolder, ensureFolder, list, cleanCrop, setCrop, pathFor, saveUpload, safeName, looksLikeImage, MIME, MAX_UPLOAD };

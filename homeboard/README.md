@@ -102,6 +102,8 @@ Pictures live in one folder on the Pi (default: the `backgrounds/` folder inside
 
 **From your PC's desktop:** open the dashboard, choose **Pictures**, and drag files or a whole folder onto the box (or use the two buttons). Big photos are shrunk in your browser first (longest side 2880 pixels) so they upload fast and the Pi has less to decode. Each file can be up to 30 MB.
 
+**Cropping:** a picture fills the screen, so whatever does not fit its shape is cut off. **Adjust crop** under a picture lets you drag and zoom it (up to 4 times) inside a frame shaped like your screen. The crop is saved by file name in `data/crops.json` and applied when the picture is drawn; the picture file is never changed. A picture that is on the screen updates right away.
+
 **On the Pi:** the installer puts a shortcut called "Homeboard pictures" on the Pi's desktop that opens the folder. Anything you copy in appears after you press **Refresh list** (the screen picks it up on its next change or reload). To use a different folder, such as a USB stick or `~/Desktop/Backgrounds`, set `backgrounds.folder` in `config.json` and restart.
 
 Three simple gradients are included so it works out of the box; delete them once you add your own photos.
@@ -198,7 +200,7 @@ lib/cache.js         Small cache used by data.js
 lib/state.js         Live connections, screen check-ins and the log shown in the dashboard
 lib/auth.js          Optional dashboard password (scrypt hash, long-lived sign-in cookie)
 lib/settings.js      Validated settings saved by the dashboard (data/settings.json)
-lib/backgrounds.js   Picture folder: listing, safe upload, path checks
+lib/backgrounds.js   Picture folder: listing, safe upload, path checks, crops (data/crops.json)
 lib/calendars.js     The list of calendar links (data/calendars.json), fetching and merging them
 lib/ical.js          The iCal/RRULE reader (parsing and recurrence expansion), no dependencies
 lib/todoist.js       Todoist API client and the Todoist token (data/todoist.json)

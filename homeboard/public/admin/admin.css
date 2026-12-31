@@ -100,7 +100,14 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .thumbs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 .thumb { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: grid; }
 .thumb.current { border-color: var(--accent); }
-.thumb .img { aspect-ratio: 9 / 14; background: #000 center / cover no-repeat; }
+.thumb .img { aspect-ratio: var(--shape, 0.5625); overflow: hidden; }
+.pic { width: 100%; height: 100%; background: #000 center / cover no-repeat; }
+.cropper { width: min(560px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; padding: 16px 18px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: var(--radius); }
+.cropper::backdrop { background: rgba(0, 0, 0, 0.65); }
+.cropper .field { margin: 14px 0; }
+.crop-stage { aspect-ratio: var(--shape, 0.5625); width: min(100%, calc(56vh * var(--shape, 0.5625))); margin: 0 auto; overflow: hidden; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); cursor: grab; touch-action: none; user-select: none; }
+.crop-stage:active { cursor: grabbing; }
+.crop-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .thumb .meta { padding: 8px 10px 4px; font-size: 0.8rem; min-width: 0; }
 .thumb .meta b { display: block; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .thumb .acts { display: flex; gap: 6px; padding: 4px 10px 10px; }
