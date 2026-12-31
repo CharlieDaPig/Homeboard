@@ -546,56 +546,74 @@
     return out;
   }
 
-  // How a cropped picture is drawn (same as applyCrop in the screen's app.js).
-  const cropStyle = (url, crop) => {
-    const at = crop ? `${crop.x}% ${crop.y}%` : '';
-    return { backgroundImage: `url("${url}")`, backgroundPosition: at, transformOrigin: at, transform: crop && crop.zoom > 1 ? `scale(${crop.zoom})` : '' };
-  };
-
   // Choose which part of a picture the screen shows: drag to move it, slider (or mouse wheel) to zoom.
-  function openCropper(root, img, onSaved) {
+  // While editing, "at" is how far the picture's middle is from the frame's middle (1 = one whole frame), and zoom 1 is
+  // the size that just fills the frame. toCrop/fromCrop translate to and from what is saved (see crop.js).
+  async function openCropper(root, img, onSaved) {
     const MAX_ZOOM = 4;
-    const crop = { x: 50, y: 50, zoom: 1, ...img.crop };
+    const photo = new Image();
+    photo.src = img.url;
+    try {
+      await photo.decode();
+    } catch {
+      throw new Error('That picture could not be opened.');
+    }
     const clamp = (v, min, max) => Math.min(max, Math.max(min, v));
-    const pic = h('div', { class: 'pic' });
-    const stage = h('div', { class: 'crop-stage', tabindex: '0', role: 'group', 'aria-label': 'Picture as the screen shows it. Use the arrow keys to move it.' }, pic);
-    const zoom = h('input', { type: 'range', min: 1, max: MAX_ZOOM, step: 0.01, value: crop.zoom, 'aria-label': 'Zoom' });
-    const paint = () => {
-      Object.assign(pic.style, cropStyle(img.url, crop));
-      zoom.value = crop.zoom;
-    };
+    const at = { x: 0, y: 0 };
+    let zoom = 1;
+    let blur = Boolean(img.crop && img.crop.blur);
 
-    let natural = null; // the picture's own size, needed to know how far it can move
-    const probe = new Image();
-    probe.onload = () => (natural = { x: probe.naturalWidth, y: probe.naturalHeight });
-    probe.src = img.url;
-    // For each direction: the frame's size, and the picture's size at a given zoom.
-    function sizes(z) {
-      const frame = { x: stage.clientWidth, y: stage.clientHeight };
-      if (!natural || !natural.x || !natural.y) return { frame, full: { x: frame.x * z, y: frame.y * z } };
-      const fill = Math.max(frame.x / natural.x, frame.y / natural.y) * z;
-      return { frame, full: { x: natural.x * fill, y: natural.y * fill } };
+    const stage = h('div', { class: 'crop-stage', tabindex: '0', role: 'group', 'aria-label': 'Picture as the screen shows it. Use the arrow keys to move it.' });
+    const slider = h('input', { type: 'range', min: 0, max: MAX_ZOOM, step: 'any', 'aria-label': 'Zoom' });
+    const toggle = h('input', { type: 'checkbox', checked: blur });
+
+    // full: the picture's size at zoom 1, in frames. fits: the zoom at which the whole picture just fits.
+    function shape() {
+      const w = (photo.naturalWidth || stage.clientWidth) / stage.clientWidth;
+      const t = (photo.naturalHeight || stage.clientHeight) / stage.clientHeight;
+      const least = Math.min(w, t);
+      return { full: { x: w / least, y: t / least }, fits: least / Math.max(w, t) };
+    }
+    function fromCrop(c) {
+      const { full, fits } = shape();
+      zoom = c.blur ? c.zoom * fits : c.zoom;
+      for (const k of ['x', 'y']) at[k] = c.blur ? c[k] / 100 : (full[k] * zoom - 1) * (0.5 - c[k] / 100);
+    }
+    function toCrop() {
+      const { full, fits } = shape();
+      if (blur) return { x: at.x * 100, y: at.y * 100, zoom: zoom / fits, blur: true };
+      const place = (k) => {
+        const spare = full[k] * zoom - 1;
+        return spare > 0.001 ? clamp((0.5 - at[k] / spare) * 100, 0, 100) : 50;
+      };
+      return { x: place('x'), y: place('y'), zoom };
+    }
+    function update() {
+      const { full, fits } = shape();
+      const least = blur ? fits / 2 : 1;
+      zoom = clamp(zoom, least, MAX_ZOOM);
+      for (const k of ['x', 'y']) {
+        const size = full[k] * zoom;
+        // Without blurred edges the picture always covers the frame; with them, a piece of it always stays in view.
+        const far = blur ? (size + 1) / 2 - 0.1 * Math.min(1, size) : (size - 1) / 2;
+        at[k] = clamp(at[k], -far, far);
+      }
+      slider.min = least;
+      slider.value = zoom;
+      drawCrop(stage, img.url, toCrop(), photo);
     }
     function move(dx, dy) {
-      const { frame, full } = sizes(crop.zoom);
-      for (const [k, d] of [['x', dx], ['y', dy]]) {
-        const spare = full[k] - frame[k];
-        if (spare > 0.5) crop[k] = clamp(crop[k] - (d / spare) * 100, 0, 100);
-      }
-      paint();
+      at.x += dx / stage.clientWidth;
+      at.y += dy / stage.clientHeight;
+      update();
     }
     // Zoom while keeping whatever is in the middle of the frame in the middle.
     function setZoom(to) {
-      const next = clamp(to, 1, MAX_ZOOM);
-      const a = sizes(crop.zoom);
-      const b = sizes(next);
-      for (const k of ['x', 'y']) {
-        const middle = (a.frame[k] / 2 + (crop[k] / 100) * (a.full[k] - a.frame[k])) / a.full[k];
-        const spare = b.full[k] - b.frame[k];
-        crop[k] = spare > 0.5 ? clamp(((middle * b.full[k] - b.frame[k] / 2) / spare) * 100, 0, 100) : 50;
-      }
-      crop.zoom = next;
-      paint();
+      const next = clamp(to, Number(slider.min), MAX_ZOOM);
+      at.x *= next / zoom;
+      at.y *= next / zoom;
+      zoom = next;
+      update();
     }
 
     let last = null;
@@ -612,7 +630,7 @@
     for (const end of ['pointerup', 'pointercancel']) stage.addEventListener(end, (e) => e.isPrimary && (last = null));
     stage.addEventListener('wheel', (e) => {
       e.preventDefault();
-      setZoom(crop.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
+      setZoom(zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06));
     }, { passive: false });
     stage.addEventListener('keydown', (e) => {
       const step = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
@@ -620,10 +638,15 @@
       e.preventDefault();
       move(...step);
     });
-    zoom.addEventListener('input', () => setZoom(Number(zoom.value)));
+    slider.addEventListener('input', () => setZoom(Number(slider.value)));
+    toggle.addEventListener('change', () => {
+      blur = toggle.checked;
+      update();
+    });
 
     const save = (e) => run(e.currentTarget, async () => {
-      const plain = crop.zoom === 1 && crop.x === 50 && crop.y === 50;
+      const crop = toCrop();
+      const plain = !blur && crop.zoom === 1 && crop.x === 50 && crop.y === 50;
       await api('POST', '/actions/crop-background', { name: img.name, crop: plain ? null : crop });
       dialog.close();
       toast('Crop saved.', 'good');
@@ -631,20 +654,25 @@
     });
     const dialog = h('dialog', { class: 'cropper', 'aria-label': `Adjust crop of ${img.name}` },
       h('h2', null, 'Adjust crop'),
-      h('p', { class: 'muted small-text' }, 'The frame has the same shape as your screen. Drag the picture to move it, and use the slider to zoom in.'),
+      h('p', { class: 'muted small-text' }, 'The frame has the same shape as your screen. Drag the picture to move it, and use the slider to zoom.'),
       stage,
-      h('label', { class: 'field' }, h('span', null, 'Zoom'), zoom),
+      h('label', { class: 'field' }, h('span', null, 'Zoom'), slider),
+      h('label', { class: 'check' }, toggle, h('span', null, 'Allow empty space, with blurred edges')),
+      h('p', { class: 'hint' }, 'Lets you zoom out and drag the picture past the edges. The empty space is filled with a blurred copy of it.'),
       h('div', { class: 'row end' },
         btn('Reset', () => {
-          Object.assign(crop, { x: 50, y: 50, zoom: 1 });
-          paint();
+          blur = toggle.checked = false;
+          at.x = at.y = 0;
+          zoom = 1;
+          update();
         }),
         btn('Cancel', () => dialog.close()),
         btn('Save', save, 'btn primary')));
     dialog.addEventListener('close', () => dialog.remove());
-    paint();
     root.append(dialog);
     dialog.showModal();
+    fromCrop(img.crop || { x: 50, y: 50, zoom: 1 });
+    update();
   }
 
   async function tabBackgrounds(root) {
@@ -668,13 +696,18 @@
         gallery.replaceChildren(h('div', { class: 'note bad' }, 'The Pi cannot read this folder. Check the path in config.json (backgrounds.folder) and its permissions.'));
         return;
       }
+      const picture = (img) => {
+        const box = h('div', { class: 'img', role: 'img', 'aria-label': img.name });
+        drawCrop(box, img.url, img.crop);
+        return box;
+      };
       const thumbs = bg.images.map((img) =>
         h('div', { class: `thumb${img.name === currentName ? ' current' : ''}`, 'data-name': img.name },
-          h('div', { class: 'img', role: 'img', 'aria-label': img.name }, h('div', { class: 'pic', style: cropStyle(img.url, img.crop) })),
+          picture(img),
           h('div', { class: 'meta' }, h('b', { title: img.name }, img.name), h('span', { class: 'muted' }, fmtBytes(img.size), h('span', { class: 'now' }, img.name === currentName ? ', showing now' : ''))),
           h('div', { class: 'acts' },
             btn('Show now', (e) => run(e.currentTarget, async () => toast(sentMsg(await api('POST', '/actions/show-background', { name: img.name })), 'good')), 'btn small'),
-            btn('Adjust crop', () => openCropper(root, img, refresh), 'btn small'),
+            btn('Adjust crop', (e) => run(e.currentTarget, () => openCropper(root, img, refresh)), 'btn small'),
             confirmButton('Delete', 'Sure?', async () => {
               await api('DELETE', `/backgrounds/${encodeURIComponent(img.name)}`);
               toast(`Deleted ${img.name}`, 'good');

@@ -22,8 +22,8 @@ html, body {
 
 /* ---------- Background ---------- */
 .bg {
-  position: fixed; inset: 0;
-  background: center / cover no-repeat #0b1018;
+  position: fixed; inset: 0; overflow: hidden;
+  background: #0b1018;
   opacity: 0;
   transition: opacity 3s ease;
 }

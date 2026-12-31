@@ -31,7 +31,7 @@ function ensureFolder(folder) {
 }
 
 // How each picture is cropped, by file name. The pictures themselves are never changed.
-// zoom: 1 = just fills the screen. x, y: which part shows, 0 to 100 as in CSS background-position.
+// public/crop.js explains what is in a crop, and draws it.
 const CROPS = path.join(DATA_DIR, 'crops.json');
 function readCrops() {
   try {
@@ -44,9 +44,11 @@ function readCrops() {
 // Check a crop sent by the dashboard: null if it makes no sense.
 function cleanCrop(c) {
   const ok = (v, min, max) => typeof v === 'number' && v >= min && v <= max;
-  if (!c || !ok(c.x, 0, 100) || !ok(c.y, 0, 100) || !ok(c.zoom, 1, 4)) return null;
-  const round = (v) => Math.round(v * 100) / 100;
-  return { x: round(c.x), y: round(c.y), zoom: round(c.zoom) };
+  if (!c) return null;
+  const [min, max, zoomMin, zoomMax] = c.blur === true ? [-10000, 10000, 0.1, 200] : [0, 100, 1, 4];
+  if (!ok(c.x, min, max) || !ok(c.y, min, max) || !ok(c.zoom, zoomMin, zoomMax)) return null;
+  const round = (v) => Math.round(v * 1000) / 1000;
+  return { x: round(c.x), y: round(c.y), zoom: round(c.zoom), ...(c.blur === true ? { blur: true } : {}) };
 }
 
 // crop = null goes back to the normal, centred picture.

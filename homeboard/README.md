@@ -102,7 +102,7 @@ Pictures live in one folder on the Pi (default: the `backgrounds/` folder inside
 
 **From your PC's desktop:** open the dashboard, choose **Pictures**, and drag files or a whole folder onto the box (or use the two buttons). Big photos are shrunk in your browser first (longest side 2880 pixels) so they upload fast and the Pi has less to decode. Each file can be up to 30 MB.
 
-**Cropping:** a picture fills the screen, so whatever does not fit its shape is cut off. **Adjust crop** under a picture lets you drag and zoom it (up to 4 times) inside a frame shaped like your screen. The crop is saved by file name in `data/crops.json` and applied when the picture is drawn; the picture file is never changed. A picture that is on the screen updates right away.
+**Cropping:** a picture fills the screen, so whatever does not fit its shape is cut off. **Adjust crop** under a picture lets you drag and zoom it (up to 4 times) inside a frame shaped like your screen. Tick **Allow empty space, with blurred edges** to zoom out or drag past the edges of the picture; the empty space is filled with a blurred copy of it. The crop is saved by file name in `data/crops.json` and applied when the picture is drawn; the picture file is never changed. A picture that is on the screen updates right away.
 
 **On the Pi:** the installer puts a shortcut called "Homeboard pictures" on the Pi's desktop that opens the folder. Anything you copy in appears after you press **Refresh list** (the screen picks it up on its next change or reload). To use a different folder, such as a USB stick or `~/Desktop/Backgrounds`, set `backgrounds.folder` in `config.json` and restart.
 
@@ -215,7 +215,7 @@ lib/frontdoor.js     Port 80: sends homeboard.local on to the dashboard
 lib/huelight.js      Answers diyHue on port 80 so the monitor appears as a Hue smart plug (data/huelight.json)
 lib/display.js       Switches the monitor: HDMI-CEC (cec-client), with wlopm / wlr-randr, xset or vcgencmd as the picture-only backup
 lib/mock.js          Sample data for `npm run mock`
-public/              The screen (index.html, style.css, app.js, icons.js)
+public/              The screen (index.html, style.css, app.js, icons.js) and crop.js, which draws the pictures here and in the dashboard
 public/admin/        The dashboard (index.html, admin.css, admin.js)
 backgrounds/         Your background photos (default folder)
 data/                Dashboard settings, calendar links, Todoist token and the optional password hash (created on first use)

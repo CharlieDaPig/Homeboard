@@ -271,19 +271,10 @@
   let bgTimer = null;
   let usingGradient = false;
 
-  // How the picture was cropped in the dashboard (same as cropStyle in admin.js). Zooming about the same point that
-  // "background-position" uses keeps the picture covering the whole screen at any size.
-  function applyCrop(layer, crop) {
-    const at = crop ? `${crop.x}% ${crop.y}%` : '';
-    layer.style.backgroundPosition = at;
-    layer.style.transformOrigin = at;
-    layer.style.transform = crop && crop.zoom > 1 ? `scale(${crop.zoom})` : '';
-  }
-
   // The picture on the screen may have been given a new crop since it appeared.
   function recrop() {
     const now = currentBg && bgImages.find((x) => x.name === currentBg.name);
-    if (now) applyCrop(layers[front], now.crop);
+    if (now) drawCrop(layers[front], currentBg.url, now.crop);
   }
 
   async function refreshBgList() {
@@ -300,7 +291,7 @@
     usingGradient = true;
     currentBg = null;
     layers[0].style.backgroundImage = 'radial-gradient(120% 70% at 50% 100%, #24435e 0%, #101c2b 55%, #080c14 100%)';
-    applyCrop(layers[0], null);
+    layers[0].replaceChildren();
     layers[0].classList.add('show');
     layers[1].classList.remove('show');
     front = 0;
@@ -331,8 +322,8 @@
       const img = new Image();
       img.onload = () => {
         const next = layers[front ^ 1];
-        next.style.backgroundImage = `url("${item.url}")`;
-        applyCrop(next, item.crop);
+        next.style.backgroundImage = ''; // no longer the plain gradient
+        drawCrop(next, item.url, item.crop, img);
         next.classList.add('show');
         layers[front].classList.remove('show');
         front ^= 1;
@@ -381,7 +372,7 @@
         const item = images.find((x) => x.name === showing);
         if (item) {
           if (!currentBg || currentBg.name !== item.name) await displayImage(item);
-          else applyCrop(layers[front], item.crop);
+          else drawCrop(layers[front], currentBg.url, item.crop);
         } else if (!images.length || !currentBg) showGradient(); // no pictures, or the screen has not reported yet
       } catch {
         /* tried again on the next change or reconnect */
