@@ -58,7 +58,10 @@ function mockTasks() {
   };
 }
 
-function mockWeather() {
+function mockWeather(units = 'imperial') {
+  const imperial = units !== 'metric';
+  const temperature = (f) => imperial ? f : (f - 32) * 5 / 9;
+  const windMph = 10.2;
   const t = new Date();
   const days = [];
   const codes = [1, 2, 3, 61, 95];
@@ -68,18 +71,25 @@ function mockWeather() {
   const iso = (d, h, m) => `${ymd(d)}T${pad(h)}:${pad(m)}`;
   return shape(
     {
-      current: { time: iso(t, 13, 0), temperature_2m: 81.4, weather_code: 2, wind_speed_10m: 10.2, wind_direction_10m: 180, is_day: 1 },
+      current: {
+        time: iso(t, 13, 0),
+        temperature_2m: temperature(81.4),
+        weather_code: 2,
+        wind_speed_10m: imperial ? windMph : windMph * 1.609344,
+        wind_direction_10m: 180,
+        is_day: 1,
+      },
       daily: {
         time: days.map((d) => d.date),
         weather_code: days.map((d) => d.code),
-        temperature_2m_max: days.map((d) => d.high),
-        temperature_2m_min: days.map((d) => d.low),
+        temperature_2m_max: days.map((d) => temperature(d.high)),
+        temperature_2m_min: days.map((d) => temperature(d.low)),
         precipitation_probability_max: days.map((d) => d.precip),
         sunrise: days.map((d) => `${d.date}T06:52`),
         sunset: days.map((d) => `${d.date}T19:15`),
       },
     },
-    true
+    imperial
   );
 }
 

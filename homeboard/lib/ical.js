@@ -154,6 +154,15 @@ function resolveZone(tzid) {
   return tz;
 }
 
+// Use the same clock for the original event, each repeat and any exceptions.
+function timedValue(y, mo, d, h, mi, s, tz) {
+  let epoch;
+  if (!tz) epoch = new Date(y, mo - 1, d, h, mi, s).getTime(); // floating time uses the machine's zone
+  else if (tz === 'UTC') epoch = Date.UTC(y, mo - 1, d, h, mi, s);
+  else epoch = zonedEpoch(y, mo, d, h, mi, s, tz);
+  return { kind: 'instant', epoch, y, mo, d, h, mi, s, tz };
+}
+
 // Parses a DTSTART/DTEND/EXDATE/RDATE/RECURRENCE-ID style property into a normalised value.
 // kind: 'date' (all-day) | 'instant' (has a real UTC instant, whatever the source time zone was).
 function parseDateValue(prop) {
@@ -169,15 +178,11 @@ function parseDateValue(prop) {
   const [, ys, mos, ds, hs, mis, ss, z] = m;
   const y = Number(ys), mo = Number(mos), d = Number(ds), h = Number(hs), mi = Number(mis), s = Number(ss);
   const tzid = (prop.params.TZID || [])[0];
-  if (z) return { kind: 'instant', epoch: Date.UTC(y, mo - 1, d, h, mi, s), y, mo, d, h, mi, s, tz: 'UTC' };
-  if (tzid) {
-    const tz = resolveZone(tzid);
-    return { kind: 'instant', epoch: zonedEpoch(y, mo, d, h, mi, s, tz), y, mo, d, h, mi, s, tz };
-  }
-  // Floating time: no particular zone, so it means whatever this machine's own zone is.
-  return { kind: 'instant', epoch: new Date(y, mo - 1, d, h, mi, s).getTime(), y, mo, d, h, mi, s, tz: null };
+  return timedValue(y, mo, d, h, mi, s, z ? 'UTC' : tzid ? resolveZone(tzid) : null);
 }
 
+// Compare all-day dates at UTC midnight so a clock change never shortens or lengthens a day.
+const asEpoch = (v) => v.kind === 'date' ? Date.UTC(v.y, v.mo - 1, v.d) : v.epoch;
 const dateKey = (v) => (v.kind === 'date' ? `D${v.y}-${v.mo}-${v.d}` : `I${v.epoch}`);
 const addDaysToDate = (v, n) => {
   const dt = new Date(Date.UTC(v.y, v.mo - 1, v.d + n));
@@ -257,9 +262,8 @@ function applySetPos(list, setpos) {
   return [...new Set(picked)].sort((a, b) => a - b);
 }
 
-// Generates candidate {y,mo,d} (date-only) or {y,mo,d,h,mi,s} (timed) wall-clock tuples in order, already
-// past COUNT/UNTIL and INTERVAL filtering. Stops once past `hardStop` (an epoch-ish comparable bound) or
-// MAX_CANDIDATES, whichever first - the caller still applies EXDATE/RECURRENCE-ID/window logic.
+// Generate dates or instants in order, applying COUNT, UNTIL and INTERVAL. Stop at the window's
+// upper bound or MAX_CANDIDATES. The caller applies exceptions and checks the actual overlap.
 function* expandRule(rule, start, hardStopKey) {
   const interval = Math.max(1, Number(rule.INTERVAL) || 1);
   const count = rule.COUNT ? Number(rule.COUNT) : null;
@@ -270,34 +274,24 @@ function* expandRule(rule, start, hardStopKey) {
   let iterations = 0;
 
   const withinBound = (cand) => {
-    if (until) {
-      if (isDateOnly) {
-        if (cand.y > until.y || (cand.y === until.y && (cand.mo > until.mo || (cand.mo === until.mo && cand.d > until.d)))) return false;
-      } else {
-        const candEpoch = start.tz === 'UTC' || !start.tz ? Date.UTC(cand.y, cand.mo - 1, cand.d, cand.h, cand.mi, cand.s) : zonedEpoch(cand.y, cand.mo, cand.d, cand.h, cand.mi, cand.s, start.tz);
-        if (candEpoch > (until.kind === 'date' ? Date.UTC(until.y, until.mo - 1, until.d, 23, 59, 59) : until.epoch)) return false;
-      }
-    }
-    return true;
+    if (!until) return true;
+    if (isDateOnly || (!start.tz && until.kind === 'date')) return ymd(cand) <= ymd(until);
+    const limit = until.kind === 'date' ? Date.UTC(until.y, until.mo - 1, until.d, 23, 59, 59) : until.epoch;
+    return cand.epoch <= limit;
   };
   const pastHardStop = (cand) => {
-    const key = isDateOnly ? `${cand.y}-${String(cand.mo).padStart(2, '0')}-${String(cand.d).padStart(2, '0')}` : cand.epochForCompare;
+    const key = isDateOnly ? ymd(cand) : cand.epoch;
     return key > hardStopKey;
   };
 
   function withTime(y, mo, d) {
-    return isDateOnly ? { y, mo, d } : { y, mo, d, h: start.h, mi: start.mi, s: start.s };
-  }
-  function tag(cand) {
-    if (isDateOnly) return cand;
-    cand.epochForCompare = start.tz === 'UTC' || !start.tz ? Date.UTC(cand.y, cand.mo - 1, cand.d, cand.h, cand.mi, cand.s) : zonedEpoch(cand.y, cand.mo, cand.d, cand.h, cand.mi, cand.s, start.tz);
-    return cand;
+    return isDateOnly ? { kind: 'date', y, mo, d } : timedValue(y, mo, d, start.h, start.mi, start.s, start.tz);
   }
 
   if (rule.FREQ === 'DAILY') {
     let y = start.y, mo = start.mo, d = start.d;
     while (iterations++ < MAX_CANDIDATES) {
-      const cand = tag(withTime(y, mo, d));
+      const cand = withTime(y, mo, d);
       if (!withinBound(cand)) break;
       if (pastHardStop(cand)) break;
       let ok = true;
@@ -333,7 +327,7 @@ function* expandRule(rule, start, hardStopKey) {
         const y = dt.getUTCFullYear(), mo = dt.getUTCMonth() + 1, d = dt.getUTCDate();
         if (y < start.y || (y === start.y && mo < start.mo) || (y === start.y && mo === start.mo && d < start.d)) continue;
         if (rule.BYMONTH && !rule.BYMONTH.split(',').map(Number).includes(mo)) continue;
-        const cand = tag(withTime(y, mo, d));
+        const cand = withTime(y, mo, d);
         if (!withinBound(cand)) return;
         if (pastHardStop(cand)) return;
         if (count !== null && emitted >= count) return;
@@ -361,7 +355,7 @@ function* expandRule(rule, start, hardStopKey) {
       for (const { mo: m, d } of all) {
         if (y === start.y && m === start.mo && d < start.d) continue;
         if (y < start.y) continue;
-        const cand = tag(withTime(y, m, d));
+        const cand = withTime(y, m, d);
         if (!withinBound(cand)) return;
         if (pastHardStop(cand)) return;
         if (count !== null && emitted >= count) return;
@@ -410,8 +404,8 @@ function eventOccurrences(comp, windowStart, windowEnd, selfEmail) {
   const title = firstProp(props, 'SUMMARY') ? unescapeText(firstProp(props, 'SUMMARY').value) : '(No title)';
   const uid = firstProp(props, 'UID') ? firstProp(props, 'UID').value : `${title}:${dtstartProp.value}`;
 
-  // Duration, from DTEND, or DURATION, or the RFC 5545 default.
-  let durationMs = null;
+  // Measure the original span once. Each repeat gets the same duration from its own start.
+  let durationMs = dtstart.kind === 'date' ? 86400000 : 0;
   const dtendProp = firstProp(props, 'DTEND');
   let dtend = null;
   if (dtendProp) {
@@ -421,20 +415,18 @@ function eventOccurrences(comp, windowStart, windowEnd, selfEmail) {
       dtend = null;
     }
   }
-  if (!dtend) {
+  if (dtend) {
+    durationMs = asEpoch(dtend) - asEpoch(dtstart);
+  } else {
     const durProp = firstProp(props, 'DURATION');
-    if (durProp) durationMs = parseDuration(durProp.value);
-    else durationMs = dtstart.kind === 'date' ? 86400000 : 0;
+    if (durProp) durationMs = parseDuration(durProp.value) ?? durationMs;
   }
 
   function occurrenceEndFor(startVal) {
-    if (dtend && !firstProp(props, 'RRULE')) return dtend; // only meaningful for the single base occurrence
     if (startVal.kind === 'date') {
-      const days = durationMs != null ? Math.round(durationMs / 86400000) : dtend ? Math.round((Date.UTC(dtend.y, dtend.mo - 1, dtend.d) - Date.UTC(startVal.y, startVal.mo - 1, startVal.d)) / 86400000) : 1;
-      return addDaysToDate(startVal, Math.max(1, days));
+      return addDaysToDate(startVal, Math.max(1, Math.round(durationMs / 86400000)));
     }
-    const ms = durationMs != null ? durationMs : dtend ? dtend.epoch - dtstart.epoch : 0;
-    return { kind: 'instant', epoch: startVal.epoch + ms };
+    return { kind: 'instant', epoch: startVal.epoch + durationMs };
   }
 
   const toOutput = (startVal, endVal, useTitle) => ({
@@ -446,9 +438,7 @@ function eventOccurrences(comp, windowStart, windowEnd, selfEmail) {
   });
 
   const overlapsWindow = (startVal, endVal) => {
-    const s = startVal.kind === 'date' ? Date.UTC(startVal.y, startVal.mo - 1, startVal.d) : startVal.epoch;
-    const e = endVal.kind === 'date' ? Date.UTC(endVal.y, endVal.mo - 1, endVal.d) : endVal.epoch;
-    return s < windowEnd.getTime() && e > windowStart.getTime();
+    return asEpoch(startVal) < windowEnd.getTime() && asEpoch(endVal) > windowStart.getTime();
   };
 
   const rruleProp = firstProp(props, 'RRULE');
@@ -483,8 +473,7 @@ function eventOccurrences(comp, windowStart, windowEnd, selfEmail) {
   const hardStopKey = dtstart.kind === 'date' ? ymd({ y: windowEnd.getUTCFullYear(), mo: windowEnd.getUTCMonth() + 1, d: windowEnd.getUTCDate() }) : windowEnd.getTime();
   const results = [];
   try {
-    for (const cand of expandRule(rule, dtstart, hardStopKey)) {
-      const startVal = dtstart.kind === 'date' ? { kind: 'date', y: cand.y, mo: cand.mo, d: cand.d } : { kind: 'instant', epoch: cand.epochForCompare };
+    for (const startVal of expandRule(rule, dtstart, hardStopKey)) {
       if (exdates.has(dateKey(startVal))) continue;
       const endVal = occurrenceEndFor(startVal);
       if (overlapsWindow(startVal, endVal)) results.push({ key: dateKey(startVal), out: toOutput(startVal, endVal, title) });

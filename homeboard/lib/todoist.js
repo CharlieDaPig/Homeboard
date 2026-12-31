@@ -108,20 +108,29 @@ class Todoist {
         const tasks = await this.listAll('tasks', { project_id: project.id });
         const open = tasks.filter((t) => (t.content || '').trim());
         const byOrder = (a, b) => (a.order || 0) - (b.order || 0);
-        const ids = new Set(open.map((t) => t.id));
-        const tops = open.filter((t) => !t.parent_id || !ids.has(t.parent_id)).sort(byOrder);
-        const items = [];
-        for (const t of tops) {
-          items.push(t);
-          items.push(...open.filter((c) => c.parent_id === t.id).sort(byOrder));
+        // A parent can arrive on a later page. Keep tasks with a missing parent at the top level.
+        const children = new Map(open.map((t) => [t.id, []]));
+        const roots = [];
+        for (const t of open) {
+          const siblings = children.get(t.parent_id) || roots;
+          siblings.push(t);
         }
-        const shaped = items.map((t) => ({
-          id: t.id,
-          title: t.content.trim(),
-          due: t.due && t.due.date ? String(t.due.date).slice(0, 10) : null,
-          sub: Boolean(t.parent_id) && ids.has(t.parent_id),
-        }));
-        return { list: project.name, items: shaped };
+
+        const items = [];
+        function appendTasks(siblings, sub) {
+          for (const t of siblings.sort(byOrder)) {
+            items.push({
+              id: t.id,
+              title: t.content.trim(),
+              due: t.due && t.due.date ? String(t.due.date).slice(0, 10) : null,
+              sub,
+            });
+            const nested = children.get(t.id);
+            if (nested.length) appendTasks(nested, true);
+          }
+        }
+        appendTasks(roots, false);
+        return { list: project.name, items };
       })
     );
     return { groups: groups.filter((g) => g.items.length) };

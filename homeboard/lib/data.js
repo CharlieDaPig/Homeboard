@@ -34,8 +34,8 @@ function createData({ settings, calendars, todoist }) {
     },
 
     weather() {
-      if (isMock()) return Promise.resolve(mock.mockWeather());
       const c = cfg();
+      if (c.mock) return Promise.resolve(mock.mockWeather(c.weather.units));
       const key = `weather:${c.weather.latitude}:${c.weather.longitude}:${c.weather.units}`;
       return cache.get(key, c.refresh.weatherMinutes * MIN, () =>
         track('weather', () => getWeather(c), (v) => ({ temp: v.current.temp, units: c.weather.units }))
@@ -49,8 +49,8 @@ function createData({ settings, calendars, todoist }) {
 
     // The last weather reading we have, without fetching.
     lastWeather() {
-      if (isMock()) return mock.mockWeather();
       const c = cfg();
+      if (c.mock) return mock.mockWeather(c.weather.units);
       const hit = cache.map.get(`weather:${c.weather.latitude}:${c.weather.longitude}:${c.weather.units}`);
       return hit ? hit.value : null;
     },

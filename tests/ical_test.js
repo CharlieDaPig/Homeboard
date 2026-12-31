@@ -53,6 +53,17 @@ test('multi-day all-day event spans the right days', () => {
   assert.strictEqual(r.events[0].end, '2026-03-13'); // exclusive: 10, 11, 12
 });
 
+test('recurring all-day events keep the original span on every repeat and extra date', () => {
+  const feed = ics('BEGIN:VEVENT\nUID:1\nDTSTART;VALUE=DATE:20260227\nDTEND;VALUE=DATE:20260302\nRRULE:FREQ=WEEKLY;COUNT=3\nRDATE;VALUE=DATE:20260327\nEND:VEVENT\n');
+  const r = parseIcs(feed, win('2026-03-01', '2026-04-01'));
+  assert.deepStrictEqual(r.events.map((e) => [e.start, e.end]), [
+    ['2026-02-27', '2026-03-02'], ['2026-03-06', '2026-03-09'],
+    ['2026-03-13', '2026-03-16'], ['2026-03-27', '2026-03-30'],
+  ]);
+  // A repeat that began before the window still belongs on its last day.
+  assert.deepStrictEqual(starts(parseIcs(feed, win('2026-03-08', '2026-03-09'))), ['2026-03-06']);
+});
+
 test('UTC timed event', () => {
   const body = 'BEGIN:VEVENT\nUID:1\nDTSTART:20260315T140000Z\nDTEND:20260315T150000Z\nSUMMARY:Standup\nEND:VEVENT\n';
   const r = parseIcs(ics(body), win('2026-03-01', '2026-04-01'));
@@ -106,6 +117,22 @@ test('a declined invite is hidden when the self email matches, kept otherwise', 
 });
 
 // ---------------------------------------------------------------- time zones / DST
+
+test('floating repeats, exclusions and UNTIL follow the local clock across daylight saving time', () => {
+  const previous = process.env.TZ;
+  process.env.TZ = 'America/Chicago';
+  try {
+    const body = 'BEGIN:VEVENT\nUID:1\nDTSTART:20260303T090000\nDTEND:20260303T093000\nRRULE:FREQ=WEEKLY;UNTIL=20260324T085959\nEXDATE:20260317T090000\nEND:VEVENT\n';
+    const r = parseIcs(ics(body), win('2026-03-01', '2026-04-01'));
+    assert.deepStrictEqual(r.events.map((e) => [e.start, e.end]), [
+      ['2026-03-03T15:00:00.000Z', '2026-03-03T15:30:00.000Z'],
+      ['2026-03-10T14:00:00.000Z', '2026-03-10T14:30:00.000Z'],
+    ]);
+  } finally {
+    if (previous === undefined) delete process.env.TZ;
+    else process.env.TZ = previous;
+  }
+});
 
 test('TZID event keeps 9am local across a US spring-forward change (America/Chicago)', () => {
   // Weekly Tuesday 9am starting Mar 3 2026 (before the Mar 8 2026 change) through Mar 17 (after).

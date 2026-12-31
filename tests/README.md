@@ -14,9 +14,11 @@ from the project root (or from inside `tests/`; the paths inside each file are r
   canned `.ics` text.
 - `todoist_test.js` — `lib/todoist.js` (the Todoist client and token storage) against
   `fake_todoist_server.js`, a tiny local HTTP server implementing enough of `GET /projects` and
-  `GET /tasks` (cursor pagination, auth, a rate-limited mode) to exercise the client. `lib/todoist.js`
+  `GET /tasks` (cursor pagination, nested tasks, auth, a rate-limited mode) to exercise the client. `lib/todoist.js`
   reads its base URL from the `TODOIST_BASE` environment variable, which is how these tests point it at
   the fake instead of the real API.
+- `weather_test.js` checks that the sample temperature, wind speed and five-day forecast follow unit
+  changes on both the screen and the dashboard.
 - `schedule_test.js` — daylight saving time in the screen-power schedule (`lib/power.js`) and time zone
   handling (`lib/system.js`), and the automatic restart (`lib/autorestart.js`) with a pretend clock and a
   pretend reboot. No Pi is really restarted.

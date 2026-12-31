@@ -32,7 +32,14 @@ async function main() {
         { id: 't3', content: 'Pick a faucet', parent_id: 't2', order: 1, due: { date: '2026-03-10T10:00:00' } },
         { id: 't4', content: '   ', parent_id: null, order: 3, due: null }, // blank title: must be skipped
       ],
-      p2: [{ id: 't5', content: 'Ship the report', parent_id: null, order: 1, due: { date: '2026-03-20' } }],
+      p2: [
+        { id: 't5', content: 'Ship the report', parent_id: null, order: 1, due: { date: '2026-03-20' } },
+        { id: 't6', content: 'Send email', parent_id: 't5', order: 2 },
+        { id: 't7', content: 'Check totals', parent_id: 't8', order: 2 },
+        { id: 't8', content: 'Review draft', parent_id: 't5', order: 1 },
+        { id: 't9', content: 'Update figures', parent_id: 't8', order: 1 },
+        { id: 't10', content: 'File notes', parent_id: 'missing', order: 2 },
+      ],
       p3: [],
     },
     pageSize: 2, // force pagination to actually exercise the cursor
@@ -83,6 +90,20 @@ async function main() {
     assert.strictEqual(home.items[1].sub, true); // directly under its parent
     assert.strictEqual(home.items[2].due, '2026-03-15');
     assert.strictEqual(home.items[1].due, '2026-03-10'); // time part dropped
+  });
+
+  await test('getTasks: nested tasks stay with their parents in sibling order across pages', async () => {
+    const t = new Todoist(tmpFile());
+    t.token = 'good-token';
+    const { groups } = await t.getTasks({ tasks: { lists: ['Work'] } });
+    assert.deepStrictEqual(groups[0].items.map((i) => [i.title, i.sub]), [
+      ['Ship the report', false],
+      ['Review draft', true],
+      ['Update figures', true],
+      ['Check totals', true],
+      ['Send email', true],
+      ['File notes', false], // the missing parent should not hide this task
+    ]);
   });
 
   await test('getTasks: an empty tasks.lists filter means every project; a named filter narrows it', async () => {
