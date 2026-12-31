@@ -2,7 +2,7 @@
 
 > **New here? Follow [START-HERE.md](START-HERE.md)**, a step-by-step guide from an empty SD card to a working screen, including the ready-made card file that needs no commands. This README is the reference.
 
-A self-hosted, DAKboard-style screen for a **vertical monitor**: clock and date on top, a rolling month calendar (from a secret Google Calendar link), your to-dos (Todoist), and the weather (Open-Meteo) along the bottom, over rotating background photos. An **admin dashboard** (`/admin`) lets you watch the screen and change how it behaves from your PC or phone: picture timing, uploads, calendar links, your Todoist token, weather, and more.
+Homeboard shows the clock, a rolling calendar from Google Calendar or Outlook, Todoist tasks and Open-Meteo weather over rotating photos. On a portrait monitor, the calendar sits above the tasks and weather. On a wide monitor, it sits to their left. Open the **admin dashboard** (`/admin`) on your PC or phone to preview the screen and change its settings.
 
 It is a small Node server plus a plain HTML/CSS/JS page. **No `npm install` and no dependencies** — just Node 18 or newer.
 
@@ -13,7 +13,7 @@ node -v          # must be 18 or newer
 npm run mock     # or: MOCK=1 node server.js
 ```
 
-Open http://localhost:3000 in a browser. Mock mode shows sample events, tasks and weather so you can see the layout. The dashboard is at http://localhost:3000/admin.
+Open http://localhost:3000 in a browser. Mock mode shows sample events, tasks and weather so you can see the layout. The dashboard is at http://localhost:3000/admin. Changing **Weather → Units** converts the sample temperature, wind speed and five-day forecast on both screens.
 
 ## Connect your calendar and tasks (one time)
 
@@ -193,8 +193,9 @@ This setup assumes the current Raspberry Pi OS desktop (labwc, with the older LX
 ## Notes
 
 - **The calendar link is read-only and does not expire.** It is a secret, though: anyone who has it can see your calendar's events (not edit them). Treat it like a password, and reset it in Google Calendar (or unpublish it in Outlook) if it ever leaks.
-- **Tasks come from Todoist, not Google Tasks.** Move your to-dos over yourself; Homeboard only reads Todoist's open tasks, it never writes back.
-- Completed tasks disappear on the next refresh. The screen is display-only, so it cannot check tasks off.
+- Events without a time zone follow the Pi's local clock. A weekly 9 AM event stays at 9 AM through daylight saving changes. Repeating all-day events keep their original number of days.
+- **Homeboard reads open tasks from Todoist.** If you use Google Tasks, move your to-dos to Todoist first. Mark tasks complete in Todoist and they disappear on the next refresh.
+- Homeboard lists subtasks under their parent, including subtasks within subtasks. Each counts toward **Settings → Most tasks shown**.
 - Weather data is from [Open-Meteo](https://open-meteo.com) (free for non-commercial use, no key). Keep the attribution in the footer.
 - If the screen ever shows a warning about the calendar or Todoist, open the dashboard's Calendar & Tasks tab and press the relevant Test button to see why.
 

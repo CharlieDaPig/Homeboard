@@ -4,11 +4,12 @@ Plain Node, no framework, no dependencies, no network access needed. Run each on
 from the project root (or from inside `tests/`; the paths inside each file are relative to itself).
 
 - `ical_test.js` — unit tests for `lib/ical.js` (the calendar/RRULE reader): line folding and text escapes,
-  all-day/UTC/floating/TZID times (checked across a real US daylight-saving change), `RRULE` DAILY/WEEKLY/
+  all-day/UTC/floating/TZID times, `RRULE` DAILY/WEEKLY/
   MONTHLY/YEARLY with `INTERVAL`/`COUNT`/`UNTIL`/`BYDAY` (including `2TU`/`-1FR`)/`BYMONTHDAY`/`BYMONTH`/
   `BYSETPOS`/`WKST`, `EXDATE`, `RDATE`, `RECURRENCE-ID` overrides (moved/renamed/cancelled), declined-invite
-  filtering, and a feed that isn't really an ICS file. One case is checked directly against RFC 5545's own
-  worked example.
+  filtering, and a feed that isn't really an ICS file. Tests cover local and named time zones across a
+  daylight saving change, and multi-day repeats that start before the visible window. One case uses
+  RFC 5545's worked example.
 - `calendars_test.js` — `lib/calendars.js` (the calendar source manager: add/rename/remove/test, never
   exposes the raw secret link) against `fake_calendar_server.js`, a tiny local HTTP server that serves
   canned `.ics` text.
