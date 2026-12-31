@@ -186,28 +186,76 @@ async function pictureSet(on, d) {
   return { ok: true, method: d.method, message: `Screen ${on ? 'on' : 'off'} (vcgencmd)` };
 }
 
-// ---------------------------------------------------------------- which way up (first-run setup)
+// ---------------------------------------------------------------- which way up (first-run setup and the Settings tab)
 const TURNS = ['normal', '90', '180', '270'];
 function nextTurn(now, direction) {
   const i = Math.max(0, TURNS.indexOf(now || 'normal'));
   return TURNS[(i + (direction === 'left' ? 3 : 1)) % 4];
 }
 
-// Turns the picture a quarter at a time and keeps it that way: kanshi is what Raspberry Pi OS uses to put the screen
-// settings back after a restart or when the monitor is plugged in again.
-async function turn(direction, home = os.homedir()) {
+// Most monitors are wide until they are turned, but some small Pi screens are tall to begin with.
+function turnChoices(randrText) {
+  const m = /^\s*(\d+)x(\d+) px.*\bcurrent\b/m.exec(randrText);
+  const [first, second] = m && Number(m[2]) > Number(m[1]) ? ['Tall', 'Wide'] : ['Wide', 'Tall'];
+  return [['normal', first], ['180', `${first}, the other way up`], ['90', second], ['270', `${second}, the other way up`]];
+}
+
+// The new text for kanshi's file. Lines the desktop wrote itself (resolution, scale) are kept and only the turn is
+// changed. If the file does not name every screen in a form we know, it is written from scratch.
+function kanshiText(old, names, to) {
+  let text = old;
+  for (const name of names) {
+    let found = false;
+    const safe = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    text = text.replace(new RegExp(`^([^#\\n]*\\boutput[ \\t]+"?${safe}"?)(?=[ \\t}]|$)(?![^\\n}#]*\\{)([^\\n{}#]*)`, 'gm'), (all, start, rest) => {
+      found = true;
+      const tail = /\s*$/.exec(rest)[0];
+      return `${start}${rest.replace(/\s+transform\s+\S+/g, '').trimEnd()} transform ${to}${tail}`;
+    });
+    if (!found) return `profile {\n${names.map((n) => `\toutput ${n} enable transform ${to}\n`).join('')}}\n`;
+  }
+  return text;
+}
+
+async function listScreens(run) {
   const { env } = sessionEnv();
-  const listed = await exec('wlr-randr', [], env);
-  const outputs = listed.ok ? parseRandr(listed.out).filter((o) => o.enabled) : [];
-  if (!outputs.length) throw new Error('The picture cannot be turned from here. Press Enter to go on.');
-  const to = nextTurn(outputs[0].transform, direction);
-  const r = await exec('wlr-randr', outputs.flatMap((o) => ['--output', o.name, '--transform', to]), env);
+  const listed = await run('wlr-randr', [], env);
+  const all = listed.ok ? parseRandr(listed.out) : [];
+  return { env, text: listed.out || '', all, outputs: all.filter((o) => o.enabled) };
+}
+
+// Which way up the picture is now, and what it can be changed to.
+async function orientation(run = exec) {
+  const { text, all, outputs } = await listScreens(run);
+  if (!outputs.length) {
+    return { supported: false, message: all.length ? 'The screen is switched off right now. Turn it on from the Screen power tab, then come back here.' : 'The picture cannot be turned from here on this Pi. On the Pi itself, open Preferences, Control Centre, Screens and change Orientation there.' };
+  }
+  return { supported: true, current: outputs[0].transform || 'normal', choices: turnChoices(text) };
+}
+
+// Turns the picture and keeps it that way: kanshi is what Raspberry Pi OS uses to put the screen settings back after a
+// restart or when the monitor is plugged in again.
+async function setOrientation(to, { run = exec, home = os.homedir() } = {}) {
+  if (!TURNS.includes(to)) throw new Error('Choose one of the listed directions.');
+  const { env, outputs } = await listScreens(run);
+  if (!outputs.length) throw new Error('The picture cannot be turned right now. Check that the screen is on, then try again.');
+  const r = await run('wlr-randr', outputs.flatMap((o) => ['--output', o.name, '--transform', to]), env);
   if (!r.ok) throw new Error(`The picture could not be turned (${r.err}).`);
   const file = path.join(home, '.config', 'kanshi', 'config');
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (fs.existsSync(file) && !fs.existsSync(`${file}.before-homeboard`)) fs.copyFileSync(file, `${file}.before-homeboard`);
-  fs.writeFileSync(file, `profile {\n${outputs.map((o) => `\toutput ${o.name} enable transform ${to}\n`).join('')}}\n`);
+  const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  if (old && !fs.existsSync(`${file}.before-homeboard`)) fs.copyFileSync(file, `${file}.before-homeboard`);
+  fs.writeFileSync(file, kanshiText(old, outputs.map((o) => o.name), to));
+  // A kanshi that is already running still remembers the old direction, and would bring it back when the monitor wakes.
+  await run('pkill', ['-HUP', '-x', 'kanshi'], env);
   return to;
+}
+
+// First-run setup: a quarter turn at a time.
+async function turn(direction) {
+  const { outputs } = await listScreens(exec);
+  if (!outputs.length) throw new Error('The picture cannot be turned from here. Press Enter to go on.');
+  return setOrientation(nextTurn(outputs[0].transform, direction));
 }
 
 // ---------------------------------------------------------------- HDMI-CEC
@@ -362,4 +410,4 @@ async function set(on, opts = {}) {
   return { ok: false, method: 'cec', message: c.message };
 }
 
-module.exports = { detect, set, turn, nextTurn, cecStatus, parseRandr, parseWlopm, parsePower };
+module.exports = { detect, set, turn, nextTurn, orientation, setOrientation, kanshiText, cecStatus, parseRandr, parseWlopm, parsePower };

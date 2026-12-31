@@ -130,6 +130,40 @@ const nmcliError = (msg) => () => { throw new Error(msg); };
     await assert.rejects(s.set('yes'));
   });
 
+  await test('screen direction: turned, kept after a restart, and other screen settings left alone', async () => {
+    const fs = require('fs');
+    const { orientation, setOrientation, kanshiText } = lib('display.js');
+    const home = fs.mkdtempSync(path.join(require('os').tmpdir(), 'homeboard-turn-'));
+    const file = path.join(home, '.config', 'kanshi', 'config');
+    let transform = 'normal';
+    let enabled = 'yes';
+    let mode = '1920x1080';
+    const calls = [];
+    const run = async (cmd, args) => {
+      calls.push([cmd, ...args].join(' '));
+      if (cmd === 'wlr-randr' && args.length) transform = args.at(-1);
+      return { ok: true, err: '', out: `HDMI-A-1 "Some Monitor"\n  Enabled: ${enabled}\n  Modes:\n    800x1280 px, 60.000000 Hz\n    ${mode} px, 60.000000 Hz (preferred, current)\n  Transform: ${transform}` };
+    };
+    assert.deepStrictEqual((await orientation(run)).choices.map((c) => c[1]), ['Wide', 'Wide, the other way up', 'Tall', 'Tall, the other way up']);
+    await setOrientation('90', { run, home });
+    assert.strictEqual((await orientation(run)).current, '90');
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'profile {\n\toutput HDMI-A-1 enable transform 90\n}\n');
+    assert.ok(calls.includes('pkill -HUP -x kanshi'));
+    fs.writeFileSync(file, 'profile {\n\toutput HDMI-A-1 enable mode 1920x1080@60.000 position 0,0 transform 90\n}\n');
+    await setOrientation('normal', { run, home });
+    assert.strictEqual(fs.readFileSync(file, 'utf8'), 'profile {\n\toutput HDMI-A-1 enable mode 1920x1080@60.000 position 0,0 transform normal\n}\n');
+    assert.strictEqual(kanshiText('profile { output HDMI-A-1 enable }', ['HDMI-A-1'], '270'), 'profile { output HDMI-A-1 enable transform 270 }');
+    assert.strictEqual(kanshiText('profile {\n output HDMI-A-10 enable\n}', ['HDMI-A-1'], '90'), 'profile {\n\toutput HDMI-A-1 enable transform 90\n}\n');
+    assert.strictEqual(kanshiText('output HDMI-A-1 {\n mode 1x1\n}', ['HDMI-A-1'], '90'), 'profile {\n\toutput HDMI-A-1 enable transform 90\n}\n');
+    await assert.rejects(setOrientation('sideways', { run, home }));
+    mode = '720x1280';
+    assert.strictEqual((await orientation(run)).choices[0][1], 'Tall');
+    enabled = 'no';
+    assert.match((await orientation(run)).message, /switched off/);
+    await assert.rejects(setOrientation('90', { run, home }));
+    fs.rmSync(home, { recursive: true });
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();

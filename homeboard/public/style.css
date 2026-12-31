@@ -1,5 +1,5 @@
 /* All sizes are in rem, and 1rem = 1% of the screen width (capped for 9:16),
-   so the layout scales to any vertical monitor resolution. */
+   so the layout scales to any vertical monitor resolution. A wide monitor gets its own arrangement: see "Wide screens". */
 :root {
   --fg: #fff;
   --muted: rgba(255, 255, 255, 0.66);
@@ -125,6 +125,20 @@ header {
 .icon svg { width: 100%; height: 100%; }
 
 footer { flex: none; display: flex; justify-content: space-between; padding: 0.2rem 2.6rem 1.1rem; font-size: 1.2rem; color: var(--muted); }
+
+/* ---------- Wide screens: calendar on the left, everything else on the right ---------- */
+@media (orientation: landscape) {
+  html { font-size: min(0.9vh, 0.62vw); }
+  #app {
+    display: grid;
+    grid-template: "cal head" auto "cal tasks" minmax(0, 1fr) "cal wx" auto "foot foot" auto / minmax(0, 1fr) 80rem;
+  }
+  header { grid-area: head; }
+  #calendar { grid-area: cal; padding: 2.2rem 0 1rem 1.6rem; }
+  #tasks { grid-area: tasks; }
+  #weather { grid-area: wx; }
+  footer { grid-area: foot; }
+}
 
 /* ---------- Status notices ---------- */
 .notice {

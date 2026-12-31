@@ -47,7 +47,7 @@ Put the card in the Pi. Connect the monitor to the HDMI port **next to the Pi's 
 
 Click the menu at the top left, then **Preferences**, then **Control Centre**. Click **Screens**, select your monitor, and set **Orientation** to **Left** or **Right**, whichever makes the picture upright on your monitor. Apply the change and keep it. (On an older Raspberry Pi OS this tool is called **Screen Configuration**: right-click the monitor rectangle and choose **Orientation**.)
 
-This setting survives reboots, which is why you do it here and not in Homeboard.
+This setting survives reboots. Once Homeboard is installed you can also change it from the dashboard: **Settings** tab, **Screen direction**.
 
 ---
 
@@ -180,7 +180,7 @@ Open the dashboard address in any browser on your home network. Changes take eff
 - **Calendar & Tasks**: add, rename or remove calendar links (each with its own colour) and test any of them; add, replace or remove your Todoist token and test it; tick which Todoist projects show.
 - **Weather**: today's numbers and the 5-day forecast, **Refresh now**, and a search box to change your city.
 - **Screen power**: the monitor switches off at 10:00 PM and back on at 7:00 AM until you change it. Set your own on and off times (with different times for Saturday and Sunday if you like), turn the schedule off, or press **Turn off now** and **Turn on now**. You can also link a Philips Hue smart plug here (see below), or let the Hue app switch the monitor without a plug (Part 6).
-- **Settings**: 12 or 24-hour clock, weeks on the calendar, how many tasks show, how often each thing is checked, and a time zone box if the clock or "today" is ever wrong.
+- **Settings**: 12 or 24-hour clock, weeks on the calendar, how many tasks show, how often each thing is checked, **Screen direction** (wide or tall, either way up), and a time zone box if the clock or "today" is ever wrong.
 - **System**: the Pi's temperature, memory, storage and power. If it reports **under-voltage**, your power supply is too weak, which can cause glitches. Here you can also restart the server, reboot the whole Pi, have it restart by itself every day or once a week (**Automatic restart**, off until you turn it on), switch remote login (SSH) on or off, add an optional dashboard password, and read recent server messages.
 
 ### Turning the monitor off at night
@@ -315,6 +315,6 @@ Start with `bash ~/homeboard/deploy/status.sh` on the Pi. It shows which piece i
 | A line at the bottom of the screen: "Calendar link not working" or "Todoist token rejected" | Open the dashboard's **Calendar & Tasks** tab and press **Test** next to the one it names; the message says what is wrong. A rejected Todoist token usually means it was copied wrong — copy it again from Todoist, Settings, Integrations, Developer. |
 | Weather or calendar empty right after boot | Wait a minute. It retries every 15 to 60 seconds until the Wi-Fi is up. |
 | Wrong time or wrong date | Dashboard, **Settings** tab, **Time zone** box. If the time is off by exactly one hour after a daylight saving change, pick the nearest big city in your time zone there. (Or on the Pi run `sudo raspi-config`, choose **Localisation Options**, then **Timezone**.) |
-| Screen is sideways or upside down | Redo Part 1, Step 3 and pick the other orientation. |
+| Screen is sideways or upside down | Dashboard, **Settings** tab, **Screen direction**: pick another choice and press **Turn the picture**. (Or redo Part 1, Step 3.) |
 | Choppy on a Pi 3 | Turn on **Low-power mode** on the dashboard's Settings tab. Smaller background photos also help. |
 | Still stuck | Run the status check and tell Claude what each line says, plus which Raspberry Pi OS version you installed. |

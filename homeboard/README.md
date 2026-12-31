@@ -157,6 +157,8 @@ Add both on the **Calendar & Tasks** tab: paste the secret calendar link (see "C
 
 Do this in the desktop's own settings so it survives reboots: **Preferences → Control Centre → Screens**, select the monitor, **Orientation → Left or Right** (pick whichever puts the top of the picture at the top), then Apply. Older Raspberry Pi OS calls this tool **Screen Configuration**.
 
+Once Homeboard runs, the dashboard's **Settings → Screen direction** does the same (Wayland desktops only). It turns the picture with `wlr-randr` and saves the turn in `~/.config/kanshi/config`; the first version of that file is kept as `config.before-homeboard`. A wide screen shows the calendar on the left and the clock, tasks and weather on the right.
+
 ### If something is off
 
 | Symptom | What to try |

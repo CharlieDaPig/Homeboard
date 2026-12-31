@@ -22,7 +22,7 @@ from the project root (or from inside `tests/`; the paths inside each file are r
   pretend reboot. No Pi is really restarted.
 - `setup_test.js` — the first-run setup: Wi-Fi (`lib/wifi.js`) against a pretend `nmcli`, the short address on
   port 80 and sharing it with diyHue (`lib/frontdoor.js`), and the screen staying on in the evening while
-  Homeboard is being set up. Joining a real Wi-Fi network on a real Pi has not been tested.
+  Homeboard is being set up; also turning the picture (`lib/display.js`) against a pretend `wlr-randr`. Joining a real Wi-Fi network on a real Pi has not been tested.
 
 All of the above pass on every run and don't touch the network, a real Pi, or any real account. What they
 do **not** cover: HDMI-CEC, the Hue plug, diyHue, and actually switching the screen (`lib/display.js`,

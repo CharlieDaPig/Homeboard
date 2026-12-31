@@ -935,6 +935,7 @@
   async function tabSettings(root) {
     const st = await api('GET', '/settings');
     const power0 = await api('GET', '/power');
+    const facing = await api('GET', '/orientation').catch((ex) => ({ supported: false, message: ex.message }));
     const reload = () => {
       S.overview = null;
       go('settings', true);
@@ -975,8 +976,23 @@
     tzErr,
     h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Save time zone')));
 
+    // Which way up the picture is: kept by the Pi's desktop, so also not one of the settings above.
+    const facingBox = h('div');
+    function paintFacing(o) {
+      if (!o.supported) return facingBox.replaceChildren(h('div', { class: 'note' }, o.message));
+      const select = h('select', { value: o.current }, o.choices.map(([value, label]) => h('option', { value }, label)));
+      facingBox.replaceChildren(h('div', { class: 'form' },
+        h('label', { class: 'field' }, h('span', null, 'Direction'), select),
+        h('div', { class: 'row' }, btn('Turn the picture', (e) => run(e.currentTarget, async () => {
+          paintFacing(await api('PUT', '/orientation', { to: select.value }));
+          toast('The picture has been turned.', 'good');
+        }), 'btn primary'))));
+    }
+    paintFacing(facing);
+
     root.append(h('div', { class: 'stack' },
       card('Settings', null, all),
+      card('Screen direction', 'Choose wide or tall to match how your monitor stands. If the picture ends up upside down, choose the same one with "the other way up". It stays that way after a restart.', facingBox),
       card('Time zone', `The Pi's clock currently says ${new Date().toLocaleString([], { timeZone: power0.timezone })}. A wrong time zone shows the wrong time and the wrong "today" on the calendar. ${clockChangeText(power0)}`, tzForm),
       card('Start over', 'Resetting undoes every change made from this dashboard, including your city and the calendars and task lists you picked, and goes back to the original settings.',
         h('div', { class: 'row' }, confirmButton('Reset all dashboard settings', 'Really reset everything?', async () => {

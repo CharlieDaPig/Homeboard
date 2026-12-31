@@ -505,6 +505,22 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         return json(res, 200, st);
       }
 
+      // ---- which way up the picture is ----
+      if (path === '/orientation' && (method === 'GET' || method === 'PUT')) {
+        if (cfg().mock) return method === 'GET' ? json(res, 200, { supported: false, message: 'Not available with sample data.' }) : fail(res, 400, 'Not available in mock mode.');
+        if (method === 'PUT') {
+          const body = await readJson(req);
+          try {
+            await power.display.setOrientation(body.to);
+          } catch (err) {
+            return fail(res, 400, err.message);
+          }
+          console.log('Screen direction changed.');
+          broadcast('reload');
+        }
+        return json(res, 200, await power.display.orientation());
+      }
+
       // ---- time zone ----
       // During the first setup the phone or computer opening the dashboard tells us its time zone, so nobody has to choose one.
       if (method === 'POST' && path === '/timezone/from-browser') {
