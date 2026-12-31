@@ -106,15 +106,26 @@ rm -rf "$ROOT"/var/lib/apt/lists/* "$ROOT/usr/sbin/policy-rc.d" "$ROOT/etc/resol
 mv "$ROOT/etc/resolv.conf.image" "$ROOT/etc/resolv.conf" 2>/dev/null || true
 umount -R "$ROOT/run" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys"
 
-say "A real start, without a network (everything except the picture)"
-bash "$REPO/image/boot-test.sh" "$ROOT"
-
 fstrim "$ROOT" || true
 umount -R "$ROOT"
 sync
 udevadm settle
-e2fsck -fy "${LOOP}p2" || [ $? -le 1 ]
+if ! e2fsck -fy "${LOOP}p2"; then
+  echo "Who still has it:"; grep -l "${LOOP}p2" /proc/[0-9]*/mountinfo 2>/dev/null | while read -r m; do p="${m#/proc/}"; echo "${p%/mountinfo} $(cat "/proc/${p%/mountinfo}/comm")"; done
+  e2fsck -fn "${LOOP}p2"
+fi
 losetup -d "$LOOP"; LOOP=""
+
+say "A real start, without a network (everything except the picture)"
+# From a read-only view of the finished file, so the test can neither change it nor keep it open.
+BEFORE="$(sha256sum "$IMG")"
+LOOP="$(losetup -rPf --show "$IMG")"
+udevadm settle
+mount -o ro,noload "${LOOP}p2" "$ROOT"
+bash "$REPO/image/boot-test.sh" "$ROOT"
+umount "$ROOT"
+losetup -d "$LOOP"; LOOP=""
+[ "$BEFORE" = "$(sha256sum "$IMG")" ] && echo "ok: the test did not change the image"
 
 say "Packing"
 xz -T0 -6 -c "$IMG" >"$OUT/homeboard.img.xz"
