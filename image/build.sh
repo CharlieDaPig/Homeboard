@@ -4,6 +4,8 @@
 #
 #   sudo bash image/build.sh <output folder>      (needs a 64-bit ARM Linux machine; GitHub runs it, see .github/workflows/image.yml)
 set -Eeuo pipefail
+# Mount things only for this script. Otherwise this machine's own services get a view of the image too and keep it open.
+if [ -z "${HOMEBOARD_PRIVATE:-}" ]; then HOMEBOARD_PRIVATE=1 exec unshare --mount --propagation private bash "${BASH_SOURCE[0]}" "$@"; fi
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="$(mkdir -p "$1" && cd "$1" && pwd)"
 WORK="$(mktemp -d -p "${WORK_BASE:-/var/tmp}")"
@@ -110,10 +112,7 @@ fstrim "$ROOT" || true
 umount -R "$ROOT"
 sync
 udevadm settle
-if ! e2fsck -fy "${LOOP}p2"; then
-  echo "Who still has it:"; grep -l "${LOOP}p2" /proc/[0-9]*/mountinfo 2>/dev/null | while read -r m; do p="${m#/proc/}"; echo "${p%/mountinfo} $(cat "/proc/${p%/mountinfo}/comm")"; done
-  e2fsck -fn "${LOOP}p2"
-fi
+e2fsck -fy "${LOOP}p2" || [ $? -le 1 ]
 losetup -d "$LOOP"; LOOP=""
 
 say "A real start, without a network (everything except the picture)"
