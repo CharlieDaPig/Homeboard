@@ -424,8 +424,10 @@
       $('turnMsg').textContent = err.message;
     }
   }
-  function turnDone() {
+  async function turnDone() {
+    if (!turning) return;
     turning = false;
+    await fetch('/api/screen/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"done":true}' }).catch(() => {});
     checkSetup();
   }
   $('turnLeft').addEventListener('click', () => turnPicture('left'));
@@ -451,7 +453,7 @@
       setupTimer = setTimeout(checkSetup, 5000);
       return;
     }
-    const askTurn = s.pending && s.local && turning && !PREVIEW;
+    const askTurn = s.pending && s.local && turning && !s.turned && !PREVIEW;
     const askWifi = s.pending && !s.online && s.local && !askTurn;
     document.body.classList.toggle('setting-up', s.pending);
     document.body.classList.toggle('ask-wifi', askWifi || askTurn);

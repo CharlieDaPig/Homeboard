@@ -65,6 +65,9 @@ function realAddresses() {
 }
 // Nothing added yet: the screen shows the first-run steps (Wi-Fi, then where to go) over an empty calendar.
 const settingUp = () => !base.mock && !calendars.sources.length && !todoist.token;
+// Remembered here, not in the page: the page reloads itself (a corrected clock, a new time zone, new settings), and must
+// not ask again which way up the picture is.
+const TURN_DONE = path.join(DATA_DIR, 'turned.json');
 // What to type on another device, so the screen itself can tell you where to go: the short name, and the number address
 // for devices that do not understand ".local" names. The port is only left out while port 80 really answers.
 function dashboardAddress() {
@@ -141,12 +144,17 @@ async function handleApi(req, res, url) {
   // First-run setup. The Wi-Fi part only works on the Pi's own screen.
   if (route === '/api/setup') {
     const address = dashboardAddress();
-    return send(res, 200, { pending: settingUp(), online: Boolean(address.number), local: isLocal(req), ...address });
+    return send(res, 200, { pending: settingUp(), online: Boolean(address.number), local: isLocal(req), turned: fs.existsSync(TURN_DONE), ...address });
   }
   if (route === '/api/screen/turn' && req.method === 'POST') {
     if (!isLocal(req) || !settingUp()) return send(res, 403, { error: 'forbidden', message: 'Only on the Pi itself, during the first setup.' });
     try {
-      return send(res, 200, { ok: true, turned: await display.turn((await readSmallJson(req)).direction) });
+      const b = await readSmallJson(req);
+      if (b.done === true) {
+        fs.writeFileSync(TURN_DONE, '{"done":true}');
+        return send(res, 200, { ok: true });
+      }
+      return send(res, 200, { ok: true, turned: await display.turn(b.direction) });
     } catch (err) {
       return send(res, 400, { error: 'turn', message: err.message });
     }
