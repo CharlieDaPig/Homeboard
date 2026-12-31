@@ -17,9 +17,15 @@ from the project root (or from inside `tests/`; the paths inside each file are r
   `GET /tasks` (cursor pagination, auth, a rate-limited mode) to exercise the client. `lib/todoist.js`
   reads its base URL from the `TODOIST_BASE` environment variable, which is how these tests point it at
   the fake instead of the real API.
+- `schedule_test.js` — daylight saving time in the screen-power schedule (`lib/power.js`) and time zone
+  handling (`lib/system.js`), and the automatic restart (`lib/autorestart.js`) with a pretend clock and a
+  pretend reboot. No Pi is really restarted.
+- `setup_test.js` — the first-run setup: Wi-Fi (`lib/wifi.js`) against a pretend `nmcli`, the short address on
+  port 80 and sharing it with diyHue (`lib/frontdoor.js`), and the screen staying on in the evening while
+  Homeboard is being set up. Joining a real Wi-Fi network on a real Pi has not been tested.
 
 All of the above pass on every run and don't touch the network, a real Pi, or any real account. What they
-do **not** cover: HDMI-CEC, the Hue plug, diyHue, and the screen-power schedule (`lib/display.js`,
+do **not** cover: HDMI-CEC, the Hue plug, diyHue, and actually switching the screen (`lib/display.js`,
 `lib/hue.js`, `lib/huelight.js`, `lib/power.js`) have no automated tests here — they were checked by
 reading the code carefully and, for the parts a real user could try, by hand against real hardware. Nor is
 there a check against a real Google Calendar feed or a real Todoist account, only the fakes above.

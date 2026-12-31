@@ -38,7 +38,7 @@ Both have a **Test** button that reports plainly what it found. Which Todoist pr
 
 ## The admin dashboard
 
-Open `http://<pi-address>:3000/admin` from any device on your home network (for example `http://homeboard.local:3000/admin`). There is no password by default: anyone on your home network can open it. That keeps things simple on a network you trust. If you would like one, add it on the **System** tab (or run `node deploy/set-password.js`).
+Open `http://homeboard.local` from any device on your home network. (Port 80 only sends browsers on to the real address, `http://<pi-address>:3000/admin`. If diyHue runs on this same Pi, or another program has port 80, use the long address; the Pi's screen and `deploy/status.sh` always show the one that works.) There is no password by default: anyone on your home network can open it. That keeps things simple on a network you trust. If you would like one, add it on the **System** tab (or run `node deploy/set-password.js`).
 
 | Tab | What you can do |
 | --- | --- |
@@ -48,11 +48,11 @@ Open `http://<pi-address>:3000/admin` from any device on your home network (for 
 | **Weather** | Current conditions and 5-day forecast, refresh on demand, search for your city, or type coordinates; switch units. |
 | **Screen power** | Turn the monitor off and on automatically over HDMI-CEC (default: off at 10:00 PM, on at 7:00 AM), optional different weekend times, **Turn on now** / **Turn off now** buttons, **Check HDMI-CEC**, an optional Philips Hue smart plug that cuts the monitor's power too, and an optional link that lets diyHue (a Hue Bridge emulator) list the monitor as a Hue smart plug for the Hue app |
 | **Settings** | Clock format, language, weeks on the calendar, tasks title and count, how often each source is checked, and the Pi's time zone. Reset everything back to `config.json` in one click. |
-| **System** | Pi temperature, memory, storage, power/throttling flags, restart the server, add, change or remove a dashboard password, and recent server messages. |
+| **System** | Pi temperature, memory, storage, power/throttling flags, restart the server, reboot the Pi now or on a schedule (off by default), add, change or remove a dashboard password, and recent server messages. |
 
 ### Screen on/off schedule
 
-The **Screen power** tab keeps the monitor off at night, and it does so with **HDMI-CEC**: at the off time the Pi sends `standby` to the monitor over the HDMI cable, at the on time `on` followed by `as` (make the Pi the active input), and each time asks the monitor for its power status to confirm. The screen reloads after a wake-up. The Pi itself keeps running, so calendar, tasks and weather are current the moment the monitor wakes. Times follow the Pi's clock and time zone. An on time later than the off time (for example 6:00 PM to 2:00 AM) runs through midnight; equal times mean it never turns off. **Turn off now** and **Turn on now** override the schedule until its next change; **Go back to the schedule** cancels the override. While the screen should be off, the Pi re-sends the off command every ten minutes, so anything that wakes it (on the older X11 desktop a key press does) is put back to sleep. The schedule is saved in `data/power.json`.
+The **Screen power** tab keeps the monitor off at night, and it does so with **HDMI-CEC**: at the off time the Pi sends `standby` to the monitor over the HDMI cable, at the on time `on` followed by `as` (make the Pi the active input), and each time asks the monitor for its power status to confirm. The screen reloads after a wake-up. The Pi itself keeps running, so calendar, tasks and weather are current the moment the monitor wakes. Times follow the Pi's clock and time zone, including daylight saving time (the tab shows the next clock change, or says that the chosen zone has none); a zone changed outside the dashboard is picked up within a minute. An on time later than the off time (for example 6:00 PM to 2:00 AM) runs through midnight; equal times mean it never turns off. **Turn off now** and **Turn on now** override the schedule until its next change; **Go back to the schedule** cancels the override. While the screen should be off, the Pi re-sends the off command every ten minutes, so anything that wakes it (on the older X11 desktop a key press does) is put back to sleep. The schedule is saved in `data/power.json`.
 
 HDMI-CEC goes through `cec-client` (package `cec-utils`, installed by the installer): `echo 'standby 0' | cec-client -s -d 1`, `on 0`, `as`, and `pow 0` to read the status. The monitor must support CEC and have it enabled in its menu (HDMI Control, Anynet+, Simplink, EasyLink, Bravia Sync), and be plugged into the HDMI port next to the Pi's power port (HDMI 0, the CEC connection Homeboard uses). Many computer monitors do not support CEC at all. **Check HDMI-CEC** on the tab asks the monitor for its power status, and the **Switch the monitor with HDMI-CEC** box turns the whole feature off. If the monitor does not confirm a command, the picture is switched off as a backup (and the tab says so in a yellow note); the Pi's screen output is otherwise left alone.
 
@@ -137,13 +137,15 @@ The installer, safe to run again at any time:
 - makes the dashboard open full screen at login (it detects the desktop in use: labwc, LXDE, or a generic fallback),
 - adds a "Homeboard pictures" shortcut to the Pi's desktop,
 - installs `cec-utils` (HDMI-CEC, the real power switch for the monitor) plus `wlopm` and `wlr-randr` (or `xset` on the older desktop) as the backup that only switches the picture,
+- lets the screen set up Wi-Fi during the first-run setup (a sudo rule for `nmcli` and the Wi-Fi country),
+- renames the Pi to `homeboard` if it still has the factory name `raspberrypi`,
 - turns off screen blanking so the display never sleeps by itself (the schedule still switches the monitor off at night).
 
 Preview it first with `bash deploy/install.sh --dry-run`. Undo it with `bash deploy/install.sh --uninstall` (your settings, pictures, calendar links and Todoist token are kept).
 
 ### 3. Finish in the dashboard
 
-The installer prints the dashboard address, and the Pi's screen shows it too until a calendar and Todoist are set up. Open it from your PC or phone (for example `http://homeboard.local:3000/admin`). The **Overview** tab starts with a **Finish setting up** checklist: set your city, add a calendar link, add your Todoist token, and add pictures. The box disappears when you are done.
+The installer prints the dashboard address. Until a calendar link or Todoist token is added, the Pi's screen shows an empty calendar with a note giving the address too, and if the Pi has no network it first asks for the Wi-Fi (this needs a keyboard, a mouse is optional: arrow keys, Enter and Esc do everything; and NetworkManager, which Raspberry Pi OS uses since Bookworm). The off schedule is held back during this time. Open the address from your PC or phone (normally `http://homeboard.local`). The **Overview** tab starts with a **Finish setting up** checklist: set your city, add a calendar link, add your Todoist token, and add pictures. The box disappears when you are done.
 
 Add both on the **Calendar & Tasks** tab: paste the secret calendar link (see "Connect your calendar and tasks" above) and your Todoist API token, then press the **Test** buttons to confirm each one works.
 
@@ -160,14 +162,14 @@ Do this in the desktop's own settings so it survives reboots: **Preferences → 
 | Symptom | What to try |
 | --- | --- |
 | Blank screen or desktop but no dashboard | `bash deploy/status.sh`. If "Server answering" says NO: `journalctl -u homeboard -n 30 --no-pager`. |
-| "Add a calendar link and a Todoist token" on the screen | Step 3 above. The message includes the address to open. |
+| "Almost done" or "No calendar link has been added yet" on the screen | Step 3 above. The message includes the address to open. |
 | Dashboard does not open from my PC | Use the Pi's IP address instead of `homeboard.local`. Check `host` in `config.json` is not `127.0.0.1`, then restart the server. `bash deploy/status.sh` prints the address. |
 | Dashboard asks for a password I forgot | On the Pi run `node deploy/set-password.js --remove` (or set a new one with `node deploy/set-password.js`). |
 | A warning at the bottom of the screen ("Calendar link not working" or similar) | Open the dashboard's Calendar & Tasks tab and press Test next to the one it names. |
 | Weather or calendar empty right after boot | Normal for a few seconds; it retries by itself until the Wi-Fi is up. |
 | diyHue does not find the monitor | The diyHue card on the Screen power tab must say Listening on port 80 (run the installer again and restart if it says port 80 is not allowed). If it says port 80 is in use and diyHue runs on this same Pi, choose **On this same Pi, in Docker** on the card (or run `bash deploy/install-diyhue.sh`); otherwise diyHue has to run on a different computer. Add the light by the address the card shows instead of scanning. On the same Pi, `sudo docker ps` should list diyHue and `sudo docker logs diyHue` shows its messages. |
 | Monitor does not turn off or on at the set times | Open the dashboard's **Screen power** tab and press **Check HDMI-CEC**. No answer means: CEC is off in the monitor's menu, the monitor is not on the HDMI port next to the power port, or the monitor does not support CEC. On the Pi, `cec-client -l` should say `Found devices: 1` and `echo 'pow 0' \| cec-client -s -d 1` should print a power status. Install the tool the tab names if one is missing, and check the time zone (next row). |
-| Wrong time | Set the time zone on the dashboard's **Settings** tab (or `sudo raspi-config` → Localisation Options → Timezone). Changing it restarts the server so the screen-power schedule uses the new zone right away. |
+| Wrong time | Set the time zone on the dashboard's **Settings** tab (or `sudo raspi-config` → Localisation Options → Timezone). Pick a city, not UTC or a fixed offset, or daylight saving time is never applied. Changing it restarts the server so the screen-power schedule uses the new zone right away. |
 | Choppy or slow on a Pi 3 | Set `"lowPower": true` under `display` in `config.json`, restart, and use smaller (about 1080×1920) background photos. |
 | Want to close the dashboard | `Alt+F4` (it stays closed until next login). To bring it back, restart the Pi (`sudo reboot`), or run `bash deploy/kiosk.sh &` in a terminal on the Pi's own screen (not over `ssh`, which has no screen). |
 | Need to change settings | Use the dashboard (no restart needed), or edit `config.json` and run `sudo systemctl restart homeboard`. |
@@ -201,7 +203,10 @@ lib/todoist.js       Todoist API client and the Todoist token (data/todoist.json
 lib/weather.js       Open-Meteo client
 lib/system.js        Pi temperature, memory, storage, power flags
 lib/power.js         Screen on/off schedule, manual override, retry logic (data/power.json)
+lib/autorestart.js   Optional scheduled restart of the Pi (data/restart.json)
 lib/hue.js           Philips Hue Bridge client for the optional smart plug (data/hue.json)
+lib/wifi.js          Wi-Fi list and connect for the first-run setup on the Pi's screen (nmcli)
+lib/frontdoor.js     Port 80: sends homeboard.local on to the dashboard
 lib/huelight.js      Answers diyHue on port 80 so the monitor appears as a Hue smart plug (data/huelight.json)
 lib/display.js       Switches the monitor: HDMI-CEC (cec-client), with wlopm / wlr-randr, xset or vcgencmd as the picture-only backup
 lib/mock.js          Sample data for `npm run mock`

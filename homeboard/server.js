@@ -21,8 +21,13 @@ const display = require('./lib/display');
 const { Power } = require('./lib/power');
 const { Hue } = require('./lib/hue');
 const { HueLight } = require('./lib/huelight');
+const { FrontDoor } = require('./lib/frontdoor');
+const { Wifi } = require('./lib/wifi');
+const { AutoRestart } = require('./lib/autorestart');
+const { syncTimezone, rebootPi } = require('./lib/system');
 
 fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+syncTimezone();
 const base = loadConfig();
 const settings = new Settings(base);
 const cfg = () => settings.effective();
@@ -57,10 +62,15 @@ function realAddresses() {
   }
   return out;
 }
-// The address to type on another device, so the screen itself can tell you where to go.
+// Nothing added yet: the screen shows the first-run steps (Wi-Fi, then where to go) over an empty calendar.
+const settingUp = () => !base.mock && !calendars.sources.length && !todoist.token;
+// What to type on another device, so the screen itself can tell you where to go: the short name, and the number address
+// for devices that do not understand ".local" names. The port is only left out while port 80 really answers.
 function dashboardAddress() {
-  const lan = realAddresses()[0];
-  return `http://${lan ? lan.address : `${os.hostname()}.local`}:${base.port}/admin`;
+  const lan = realAddresses().find((a) => !a.address.startsWith('169.254.')); // 169.254 = no real connection
+  const short = door.listening || (hueLight.listening && hueLight.settings.address === 'all');
+  const rest = short ? '' : `:${base.port}/admin`;
+  return { name: `${os.hostname().split('.')[0].toLowerCase()}.local${rest}`, number: lan ? lan.address + rest : null };
 }
 const canView = (req) => isLocal(req) || Boolean(auth.sessionFrom(req));
 
@@ -98,9 +108,12 @@ function readSmallJson(req, limit = 4096) {
 }
 
 const hue = new Hue();
-const power = new Power({ display, hue, broadcast });
-const hueLight = new HueLight({ power });
-const admin = createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight });
+const power = new Power({ display, hue, broadcast, settingUp });
+const door = new FrontDoor({ target: base.port, host: base.host });
+const hueLight = new HueLight({ power, door });
+const wifi = new Wifi();
+const autoRestart = new AutoRestart({ reboot: rebootPi });
+const admin = createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart });
 
 // ---------------------------------------------------------------- screen API (/api/*)
 async function handleApi(req, res, url) {
@@ -124,6 +137,26 @@ async function handleApi(req, res, url) {
     });
   }
 
+  // First-run setup. The Wi-Fi part only works on the Pi's own screen.
+  if (route === '/api/setup') {
+    const address = dashboardAddress();
+    return send(res, 200, { pending: settingUp(), online: Boolean(address.number), local: isLocal(req), ...address });
+  }
+  if (route.startsWith('/api/wifi')) {
+    if (!isLocal(req) || !settingUp()) return send(res, 403, { error: 'forbidden', message: 'Wi-Fi can only be set on the Pi itself, during the first setup.' });
+    try {
+      if (route === '/api/wifi/networks') return send(res, 200, await wifi.networks(url.searchParams.get('country')));
+      if (route === '/api/wifi/connect' && req.method === 'POST') {
+        const b = await readSmallJson(req);
+        if (typeof b.ssid !== 'string' || !b.ssid) return send(res, 400, { error: 'invalid', message: 'Choose your Wi-Fi network first.' });
+        await wifi.connect({ ssid: b.ssid, password: typeof b.password === 'string' ? b.password : '', hidden: b.hidden === true });
+        return send(res, 200, { ok: true });
+      }
+    } catch (err) {
+      return send(res, err.status || 500, { error: 'wifi', message: err.message });
+    }
+  }
+
   if (route === '/api/status') {
     if (c.mock) return send(res, 200, { calendar: { ok: true, error: null }, tasks: { ok: true, error: null } });
     return send(res, 200, {
@@ -134,7 +167,7 @@ async function handleApi(req, res, url) {
 
   if (route === '/api/backgrounds') {
     const list = backgrounds.list(backgrounds.resolveFolder(c.backgrounds.folder));
-    return send(res, 200, { images: list.images.map((i) => ({ name: i.name, url: i.url })) });
+    return send(res, 200, { images: list.images.map((i) => ({ name: i.name, url: i.url })), showing: state.screen ? state.screen.background : null });
   }
 
   if (route === '/api/events') {
@@ -158,13 +191,19 @@ async function handleApi(req, res, url) {
 
   if (route === '/api/heartbeat' && req.method === 'POST') {
     const b = await readSmallJson(req);
+    // The Pi's own screen wins: the page being open on a phone or laptop too must not be mistaken for it.
+    const local = isLocal(req);
+    const before = state.screen;
+    if (!local && before && before.local && Date.now() - before.at < 90000) return send(res, 204, '');
     state.screen = {
       at: Date.now(),
-      background: typeof b.bg === 'string' ? b.bg.slice(0, 120) : null,
+      local,
+      background: typeof b.bg === 'string' ? b.bg.slice(0, 255) : null,
       width: Number(b.w) || null,
       height: Number(b.h) || null,
       version: typeof b.ver === 'number' ? b.ver : null,
     };
+    if (!before || before.background !== state.screen.background) broadcast('screen-bg'); // the dashboard's preview follows along
     return send(res, 204, '');
   }
 
@@ -251,7 +290,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/backgrounds/')) return serveBackground(req, res, url);
     return serveStatic(req, res, url);
   } catch (err) {
-    if (err instanceof SetupNeeded) return send(res, 401, { error: 'setup_needed', message: `${err.message} On your phone or computer, open ${dashboardAddress()} and choose the Calendar & Tasks tab.` });
+    if (err instanceof SetupNeeded) return send(res, 401, { error: 'setup_needed', message: `${err.message} On your phone or computer, open ${dashboardAddress().name}${dashboardAddress().number ? ` (or ${dashboardAddress().number})` : ''} and choose the Calendar & Tasks tab.` });
     console.error(`${url.pathname}: ${err.message}`);
     // Only signed-in users (or the Pi itself) get the detail; it can contain file paths.
     return send(res, 502, { error: 'upstream', message: canView(req) ? err.message : 'Something went wrong.' });
@@ -277,7 +316,9 @@ server.listen(base.port, base.host, () => {
     const lan = realAddresses().map((a) => `http://${a.address}:${base.port}/admin`);
     console.log(`Dashboard: ${local}/admin${base.host === '127.0.0.1' ? ' (this computer only)' : lan.length ? `  or  ${lan.join('  ')}` : ''}`);
   }
+  setInterval(syncTimezone, 60000);
   power.start();
+  if (!base.mock) autoRestart.start();
   hueLight.start();
   if (!base.mock && !calendars.sources.length) console.log(`No calendar link has been added yet. Add one from the dashboard: ${local}/admin`);
   if (!base.mock && !todoist.token) console.log(`No Todoist token has been added yet. Add one from the dashboard: ${local}/admin`);

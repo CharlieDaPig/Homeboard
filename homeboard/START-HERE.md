@@ -33,7 +33,7 @@ When it offers to customize settings (called "Edit settings" or "Customisation",
 
 - **Hostname:** `homeboard`
 - **Username and password:** pick them and write them down; you need them in Part 2
-- **Wi-Fi:** your network name, password, and country
+- **Wi-Fi:** your network name, password, and country. (The Pi needs the internet to install Homeboard. If it later starts somewhere new before a calendar or Todoist has been added, its own screen asks for the Wi-Fi: see Part 3.)
 - **Time zone and keyboard layout:** your own. A wrong time zone shows the wrong time and the wrong "today".
 - **Services:** turn on **SSH** and allow password login
 
@@ -113,7 +113,9 @@ Want to preview first without changing anything? Run `bash ~/homeboard/deploy/in
 
 ## Part 3: Finish setting up in the dashboard
 
-The installer printed your dashboard address (`bash ~/homeboard/deploy/status.sh` shows it again, and after the reboot in Part 4 the Pi's own screen shows it until a calendar link and Todoist token are added). It looks like `http://192.168.1.50:3000/admin` or `http://homeboard.local:3000/admin`. Open it in a web browser on your PC or phone. It opens straight away, with no password. The address starts with **http**, not https. That is normal for a home network.
+On your PC or phone, on the same Wi-Fi as the Pi, open a web browser and go to **homeboard.local**. The dashboard opens straight away, with no password. If it does not open, use the number address the installer printed (for example `192.168.1.50`); `bash ~/homeboard/deploy/status.sh` shows both again. The address starts with **http**, not https. That is normal for a home network.
+
+You can also reboot first (Part 4) and do this afterwards. Until you add a calendar link or a Todoist token, the Pi's own screen shows an empty calendar with a note telling you which address to open. If the Pi has no network at that point, the screen first asks for your Wi-Fi: plug in a keyboard (a mouse is optional), move to your network with the up and down arrow keys, press Enter, type the password, and press Enter again. The note then appears by itself. The screen also stays on in the evening while you are setting up.
 
 The **Overview** tab starts with a box called **Finish setting up**. Work down it. The box disappears when you are done.
 
@@ -179,11 +181,11 @@ Open the dashboard address in any browser on your home network. Changes take eff
 - **Weather**: today's numbers and the 5-day forecast, **Refresh now**, and a search box to change your city.
 - **Screen power**: the monitor switches off at 10:00 PM and back on at 7:00 AM until you change it. Set your own on and off times (with different times for Saturday and Sunday if you like), turn the schedule off, or press **Turn off now** and **Turn on now**. You can also link a Philips Hue smart plug here (see below), or let the Hue app switch the monitor without a plug (Part 6).
 - **Settings**: 12 or 24-hour clock, weeks on the calendar, how many tasks show, how often each thing is checked, and a time zone box if the clock or "today" is ever wrong.
-- **System**: the Pi's temperature, memory, storage and power. If it reports **under-voltage**, your power supply is too weak, which can cause glitches. Here you can also restart the server, reboot the whole Pi, add an optional dashboard password, and read recent server messages.
+- **System**: the Pi's temperature, memory, storage and power. If it reports **under-voltage**, your power supply is too weak, which can cause glitches. Here you can also restart the server, reboot the whole Pi, have it restart by itself every day or once a week (**Automatic restart**, off until you turn it on), add an optional dashboard password, and read recent server messages.
 
 ### Turning the monitor off at night
 
-The **Screen power** tab handles this, and it uses **HDMI-CEC**: the Pi sends a "standby" message down the HDMI cable at the off time and a "power on" message at the on time, so the monitor itself switches off and on, just like pressing its power button. The Pi keeps running, so everything is up to date when the monitor wakes. The times follow the Pi's clock, which shows at the top of the tab (if it is wrong, fix the time zone as in Part 1, Step 1).
+The **Screen power** tab handles this, and it uses **HDMI-CEC**: the Pi sends a "standby" message down the HDMI cable at the off time and a "power on" message at the on time, so the monitor itself switches off and on, just like pressing its power button. The Pi keeps running, so everything is up to date when the monitor wakes. The times follow the Pi's clock, including daylight saving time, and the tab shows when the clock next changes. If it says your time zone never changes its clocks but your area does, pick the nearest big city in your time zone on the **Settings** tab. The Pi's clock shows at the top of the tab (if it is wrong, fix the time zone as in Part 1, Step 1).
 
 For this to work you need three things. First, the monitor must support HDMI-CEC. Most TVs do; many computer monitors do not, and nothing in the Pi can add it. Second, HDMI-CEC must be switched on in the monitor's own menu (it may be called HDMI Control, Anynet+, Simplink, EasyLink or Bravia Sync). Third, the monitor must be plugged into the HDMI port next to the Pi's power port. Then press **Check HDMI-CEC** on the tab: it asks the monitor if it is on, and a green message means it works. Press **Turn off now** and **Turn on now** to see the monitor react.
 
@@ -304,13 +306,15 @@ Start with `bash ~/homeboard/deploy/status.sh` on the Pi. It shows which piece i
 | The monitor does not turn off or on at the set times | Open the dashboard's **Screen power** tab and press **Check HDMI-CEC**. If it says the monitor did not answer: switch HDMI-CEC on in the monitor's menu, use the HDMI port next to the Pi's power port, and remember that some monitors do not support it at all (then only the picture is switched off — press **This monitor doesn't support HDMI-CEC** on that tab to stop the yellow warning). If it says a tool is missing, run the command it shows. To test by hand on the Pi, run `echo 'pow 0' \| cec-client -s -d 1`: it should print the monitor's power status. If the clock on the tab is wrong, fix the time zone (Part 1, Step 1, or the Settings tab's Time zone box). |
 | diyHue does not find the monitor (Part 6) | On the **Screen power** tab, the diyHue card must say **Listening on port 80**. In diyHue use **Add light** and type the address the card shows instead of scanning. If the card says port 80 is not allowed, run the installer again and restart (Part 6, Option B). If it says port 80 is in use and diyHue is on this same Pi, choose **On this same Pi, in Docker** on the card, or run `bash deploy/install-diyhue.sh`; otherwise diyHue has to run on a different computer. If the card says Docker is not running, run `sudo systemctl start docker`. On the same Pi, `sudo docker ps` should list diyHue and `sudo docker logs diyHue` shows what it says. |
 | The monitor stays black after the morning wake-up | Press **Turn on now** on the **Screen power** tab. If it only comes back that way, check that the monitor's input setting is fixed to the HDMI port the Pi uses (some monitors search other inputs after waking). With a Hue plug, some monitors also stay dark when power returns until you press their own button; then skip the plug. The wake-up message also tells the monitor to show the Pi's input, but not every monitor obeys it. |
-| "Add a calendar link and a Todoist token" on the screen | Do Part 3, Steps 2 and 3 (the screen shows the dashboard address to open). |
-| The dashboard address does not open on my PC | Try the number address (for example `http://192.168.1.50:3000/admin`) that `bash deploy/status.sh` prints. Make sure it starts with **http**, and that your PC is on the same Wi-Fi as the Pi. |
+| "Almost done" on the screen | Open the address it shows on your phone or PC and do Part 3. The note goes away once a calendar link or Todoist token is added. |
+| "Welcome to Homeboard" on the screen, but it cannot connect | Check the password and press **Connect** again. If your network is missing, check that **Country** is right, then press **Look again**. A network cable works too: plug it in and the step is skipped. |
+| "No calendar link" or "No Todoist token has been added yet" on the screen | Do Part 3, Step 2 or 3 (the screen shows the address to open). |
+| The dashboard address does not open on my PC | Try the number address (for example `http://192.168.1.50`) that `bash deploy/status.sh` prints. Make sure it starts with **http**, and that your PC is on the same Wi-Fi as the Pi. |
 | The dashboard asks for a password I forgot | Only happens if you added one. On the Pi, over `ssh`, run `cd ~/homeboard && node deploy/set-password.js --remove`. |
 | A Pictures upload fails | Only JPG, PNG and WebP work, up to 30 MB each. A file that is really a different type renamed to `.jpg` is refused. |
 | A line at the bottom of the screen: "Calendar link not working" or "Todoist token rejected" | Open the dashboard's **Calendar & Tasks** tab and press **Test** next to the one it names; the message says what is wrong. A rejected Todoist token usually means it was copied wrong — copy it again from Todoist, Settings, Integrations, Developer. |
 | Weather or calendar empty right after boot | Wait a minute. It retries every 15 to 60 seconds until the Wi-Fi is up. |
-| Wrong time or wrong date | Dashboard, **Settings** tab, **Time zone** box. (Or on the Pi run `sudo raspi-config`, choose **Localisation Options**, then **Timezone**.) |
+| Wrong time or wrong date | Dashboard, **Settings** tab, **Time zone** box. If the time is off by exactly one hour after a daylight saving change, pick the nearest big city in your time zone there. (Or on the Pi run `sudo raspi-config`, choose **Localisation Options**, then **Timezone**.) |
 | Screen is sideways or upside down | Redo Part 1, Step 3 and pick the other orientation. |
 | Choppy on a Pi 3 | Turn on **Low-power mode** on the dashboard's Settings tab. Smaller background photos also help. |
 | Still stuck | Run the status check and tell Claude what each line says, plus which Raspberry Pi OS version you installed. |

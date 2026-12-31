@@ -12,7 +12,7 @@ const { MIN_LENGTH } = require('./auth');
 const pkg = require('../package.json');
 
 
-function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight }) {
+function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart }) {
   const json = (res, status, body, headers = {}) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
     res.end(JSON.stringify(body));
@@ -477,6 +477,21 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         }
         console.warn('Pi reboot requested from the dashboard.');
         return json(res, 200, { ok: true });
+      }
+
+      // ---- automatic restart of the Pi ----
+      if (method === 'GET' && path === '/auto-restart') return json(res, 200, autoRestart.status());
+      if (method === 'PATCH' && path === '/auto-restart') {
+        const body = await readJson(req);
+        try {
+          autoRestart.update(body);
+        } catch (err) {
+          if (err instanceof ValidationError) return fail(res, 422, err.message, { error: 'invalid', problems: err.problems });
+          throw err;
+        }
+        const st = autoRestart.status();
+        console.log(`Automatic restart: ${st.next ? `on, next at ${new Date(st.next).toLocaleString()}` : 'off'}.`);
+        return json(res, 200, st);
       }
 
       // ---- time zone ----

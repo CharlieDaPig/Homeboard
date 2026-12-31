@@ -29,7 +29,9 @@ let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{
   }catch(e){console.log("unknown")}})' 2>/dev/null)"
 line "Hue light (diyHue)" "${hl:-unknown}"
 PI_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
-line "Dashboard address" "http://$(hostname 2>/dev/null || echo homeboard).local:$PORT/admin${PI_IP:+ or http://$PI_IP:$PORT/admin}"
+REST=":$PORT/admin" # left out when port 80 answers and sends browsers to the dashboard
+case "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/ 2>/dev/null)" in *":$PORT/admin"*) REST="" ;; esac
+line "Dashboard address" "http://$(hostname 2>/dev/null || echo homeboard).local$REST${PI_IP:+ or http://$PI_IP$REST}"
 
 calstatus="$(curl -sf "$URL/api/status" 2>/dev/null | node -e '
 let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{

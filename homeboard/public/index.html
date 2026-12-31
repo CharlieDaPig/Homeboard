@@ -50,6 +50,33 @@
     </footer>
   </main>
 
+  <!-- First-run setup (app.js): Wi-Fi on the Pi's own screen, then where to go to finish. -->
+  <div id="setup" hidden>
+    <form id="wifi" autocomplete="off" hidden>
+      <h1>Welcome to Homeboard</h1>
+      <p>Choose your Wi-Fi network to get started.</p>
+      <p class="keys">Press <kbd>&uarr;</kbd> <kbd>&darr;</kbd> to move and <kbd>Enter</kbd> to choose. A mouse works too.</p>
+      <div id="wifiList"></div>
+      <div class="links">
+        <button type="button" id="wifiAgain">Look again</button>
+        <button type="button" id="wifiOther">My network is not listed</button>
+      </div>
+      <label id="wifiNameRow" hidden>Network name <input id="wifiName" maxlength="32" spellcheck="false" autocapitalize="off"></label>
+      <label id="wifiPassRow" hidden>Wi-Fi password <input id="wifiPass" maxlength="63" spellcheck="false" autocapitalize="off"></label>
+      <button type="submit" id="wifiGo" hidden>Connect</button>
+      <p id="wifiMsg" role="status"></p>
+      <label class="country">Country <select id="wifiCountry"></select></label>
+      <p class="small">Using a network cable instead? Plug it in and this step is skipped.</p>
+    </form>
+    <div id="finish" hidden>
+      <h1>Almost done</h1>
+      <p>On your phone or computer, using the same Wi-Fi, open a web browser and go to</p>
+      <div class="address" id="finishName"></div>
+      <p>to add your calendar and finish setting up.</p>
+      <p class="small" id="finishNumber"></p>
+    </div>
+  </div>
+
   <script src="icons.js"></script>
   <script src="app.js"></script>
 </body>

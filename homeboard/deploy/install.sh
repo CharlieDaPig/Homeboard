@@ -102,6 +102,7 @@ if [ "$UNINSTALL" = 1 ]; then
   run rm -f "$XDG_FILE"
   [ -f /etc/sudoers.d/homeboard-timezone ] && run $SUDO rm -f /etc/sudoers.d/homeboard-timezone
   [ -f /etc/sudoers.d/homeboard-reboot ] && run $SUDO rm -f /etc/sudoers.d/homeboard-reboot
+  [ -f /etc/sudoers.d/homeboard-wifi ] && run $SUDO rm -f /etc/sudoers.d/homeboard-wifi
   [ -L "$HOME/Desktop/Homeboard pictures" ] && run rm -f "$HOME/Desktop/Homeboard pictures"
   ok "Left your config.json, credentials.json, token.json and pictures in place."
   exit 0
@@ -348,6 +349,38 @@ else
   warn "systemctl not found; the dashboard's reboot button will not work. Reboot with:  sudo reboot"
 fi
 
+say "Letting the screen ask for the Wi-Fi during the first setup"
+if command -v nmcli >/dev/null 2>&1; then
+  WFFILE=/etc/sudoers.d/homeboard-wifi
+  # sudo normally writes every command to the system log, which here would include the Wi-Fi password: hence !syslog.
+  WFLINES="Defaults!/usr/bin/nmcli !syslog
+$USER_NAME ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/bin/raspi-config nonint do_wifi_country *"
+  if [ "$DRY" = 1 ]; then
+    printf '    [dry-run] write %s:\n%s\n' "$WFFILE" "$WFLINES"
+  else
+    tmp="$(mktemp)"
+    echo "$WFLINES" >"$tmp"
+    if $SUDO visudo -c -f "$tmp" >/dev/null 2>&1; then
+      run $SUDO install -m 440 -o root -g root "$tmp" "$WFFILE"
+      ok "a new Homeboard without a network asks for the Wi-Fi on its own screen"
+    else
+      warn "Could not set this up safely; connect to Wi-Fi with the symbol at the top of the Pi's desktop instead."
+    fi
+    rm -f "$tmp"
+  fi
+else
+  warn "NetworkManager (nmcli) not found; connect to Wi-Fi with the symbol at the top of the Pi's desktop instead."
+fi
+
+say "Name on the network"
+HOST_NAME="$(hostname 2>/dev/null || echo homeboard)"
+if [ "$HOST_NAME" = raspberrypi ] && command -v raspi-config >/dev/null 2>&1; then
+  # Still the factory name, so nobody chose it: use the one the guide and the screen talk about.
+  if run $SUDO raspi-config nonint do_hostname homeboard; then HOST_NAME=homeboard; ok "this Pi is called homeboard after the next reboot (it was raspberrypi)"; else warn "Could not rename the Pi; it stays raspberrypi.local"; fi
+else
+  ok "this Pi is $HOST_NAME.local"
+fi
+
 # ---------------------------------------------------------------- wrap up
 PORT="$("$NODE_BIN" -e 'try{console.log(require(process.argv[1]).port||3000)}catch(e){console.log(3000)}' "$DIR/config.json" 2>/dev/null || echo 3000)"
 if [ "$DRY" = 0 ]; then
@@ -360,10 +393,12 @@ if [ "$DRY" = 0 ]; then
 fi
 
 say "Done. What is left"
-HOST_NAME="$(hostname 2>/dev/null || echo homeboard)"
 PI_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
+REST=":$PORT/admin"
+# Port 80 answers and sends browsers to the dashboard, unless diyHue or another program has it.
+case "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/ 2>/dev/null || true)" in *":$PORT/admin"*) REST="" ;; esac
 echo "  1) On your PC or phone (same Wi-Fi), open the dashboard:"
-echo "        http://${PI_IP:-$HOST_NAME.local}:$PORT/admin${PI_IP:+     or     http://$HOST_NAME.local:$PORT/admin}"
+echo "        http://$HOST_NAME.local$REST${PI_IP:+     or     http://$PI_IP$REST}"
 echo "     Its \"Finish setting up\" box walks you through the rest: weather city, calendar link, Todoist token, pictures."
 echo "     The monitor switches off at 10:00 PM and back on at 7:00 AM (over HDMI-CEC). Change that on the \"Screen power\" tab."
 echo "     (After the reboot, the Pi's own screen shows this address until a calendar link and Todoist token are added.)"

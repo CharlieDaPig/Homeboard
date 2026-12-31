@@ -87,6 +87,42 @@ function currentTimezone() {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+// Node reads the Pi's time zone once, when it starts. This picks up a change made later outside the dashboard (for
+// example with raspi-config), so the schedules never keep running on the old zone. Does nothing on other systems.
+const fixedTz = Boolean(process.env.TZ); // someone chose a zone for this program on purpose: leave it alone
+function syncTimezone(link = '/etc/localtime') {
+  if (fixedTz) return;
+  try {
+    const zone = fs.realpathSync(link).replace(/\\/g, '/').split('/zoneinfo/')[1];
+    if (!zone || zone === process.env.TZ) return;
+    new Intl.DateTimeFormat('en-US', { timeZone: zone }); // throws if this is not a zone Node knows
+    const before = currentTimezone();
+    process.env.TZ = zone;
+    if (currentTimezone() !== before) console.log(`Time zone is now ${zone} (was ${before}).`);
+  } catch {
+    /* keep the zone we have */
+  }
+}
+
+// When this time zone next moves its clocks for daylight saving time, or null if it does not do that.
+function nextClockChange(from = new Date()) {
+  const offset = (t) => new Date(t).getTimezoneOffset();
+  const day = 86400000;
+  let lo = Math.floor(from.getTime() / 60000) * 60000;
+  const before = offset(lo);
+  for (let i = 0; i < 370; i++, lo += day) {
+    if (offset(lo + day) === before) continue;
+    let hi = lo + day;
+    while (hi - lo > 60000) {
+      const mid = lo + Math.floor((hi - lo) / 120000) * 60000;
+      if (offset(mid) === before) lo = mid;
+      else hi = mid;
+    }
+    return { at: hi, direction: offset(hi) < before ? 'forward' : 'back' };
+  }
+  return null;
+}
+
 function listTimezones() {
   try {
     if (typeof Intl.supportedValuesOf === 'function') return Intl.supportedValuesOf('timeZone');
@@ -121,4 +157,4 @@ function rebootPi() {
   });
 }
 
-module.exports = { systemInfo, currentTimezone, listTimezones, setTimezone, rebootPi };
+module.exports = { systemInfo, currentTimezone, listTimezones, setTimezone, syncTimezone, nextClockChange, rebootPi };

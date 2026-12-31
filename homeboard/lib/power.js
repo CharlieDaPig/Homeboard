@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const { DATA_DIR } = require('./config');
 const { ValidationError } = require('./settings');
+const { nextClockChange } = require('./system');
 
 const DEFAULTS = {
   enabled: true,
@@ -42,11 +43,12 @@ function inWindow(minute, on, off) {
 }
 
 class Power {
-  constructor({ display, hue, broadcast, file = path.join(DATA_DIR, 'power.json'), now = () => new Date(), waits = {} }) {
+  constructor({ display, hue, broadcast, settingUp = () => false, file = path.join(DATA_DIR, 'power.json'), now = () => new Date(), waits = {} }) {
     this.display = display;
     this.hue = hue || { hasTargets: () => false, status: () => ({ linked: false, bridge: null, targets: [] }), setOn: async () => ({ ok: true }) }; // no Hue: nothing to do
     this.waits = { afterScreenOff: 3000, afterHueOn: 7000, retryWake: 4000, ...waits };
     this.broadcast = broadcast || (() => {});
+    this.settingUp = settingUp; // true until Homeboard has been set up for the first time
     this.file = file;
     this.now = now;
     this.settings = { ...DEFAULTS };
@@ -122,7 +124,10 @@ class Power {
   // so Friday 6 PM to 2 AM is still on at Saturday 1 AM even if Saturday has its own times.
   scheduledState(date = this.now()) {
     if (!this.settings.enabled) return 'on';
-    const minute = date.getHours() * 60 + date.getMinutes();
+    // When the clocks go back, one hour happens twice. Everything set for that hour was already done the first time, so
+    // the second time counts as the end of the hour (otherwise "off at 1:30" would switch the screen on again at 1:00).
+    const repeated = new Date(date.getTime() - 3600000).getHours() === date.getHours();
+    const minute = date.getHours() * 60 + (repeated ? 59 : date.getMinutes());
     const today = this.timesFor(date);
     const on = toMinutes(today.on);
     const off = toMinutes(today.off);
@@ -166,6 +171,9 @@ class Power {
   wanted(date = this.now()) {
     const scheduled = this.scheduledState(date);
     if (this.override && this.override.base !== scheduled) this.override = null; // the next scheduled change ends a manual choice
+    // Someone setting up a new Homeboard late in the evening must not have the screen go dark on them. It stays on until
+    // the schedule's next change, so it does not go dark the moment they finish either.
+    if (!this.override && scheduled === 'off' && this.settingUp()) this.override = { state: 'on', base: scheduled };
     return this.override ? this.override.state : scheduled;
   }
 
@@ -303,6 +311,7 @@ class Power {
   async manual(state, source = 'the dashboard') {
     if (state !== 'on' && state !== 'off') throw Object.assign(new Error('State must be on or off.'), { status: 400 });
     if (this.busy) throw Object.assign(new Error('Still busy switching. Try again in a few seconds.'), { status: 409 });
+    this.settingUp = () => false; // someone has found the buttons: from here on they decide
     const scheduled = this.scheduledState();
     this.override = state === scheduled ? null : { state, base: scheduled }; // pressing the same thing the schedule wants is not an override
     const r = await this.apply(state);
@@ -312,6 +321,7 @@ class Power {
   }
 
   async resume() {
+    this.settingUp = () => false;
     this.override = null;
     if (this.busy) return this.last;
     const want = this.wanted();
@@ -327,6 +337,7 @@ class Power {
     return {
       settings: { ...this.settings },
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      clockChange: nextClockChange(date),
       scheduled,
       wanted,
       applied: this.applied,

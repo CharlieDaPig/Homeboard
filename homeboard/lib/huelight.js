@@ -106,8 +106,9 @@ function readBody(req, limit = 4096) {
 }
 
 class HueLight {
-  constructor({ power, file = path.join(DATA_DIR, 'huelight.json'), port = Number(process.env.HOMEBOARD_HUELIGHT_PORT) || 80, host = null }) {
+  constructor({ power, door = null, file = path.join(DATA_DIR, 'huelight.json'), port = Number(process.env.HOMEBOARD_HUELIGHT_PORT) || 80, host = null }) {
     this.power = power;
+    this.door = door; // frontdoor.js, which has port 80 whenever this does not
     this.file = file;
     this.port = port;
     this.host = host; // only for tests: overrides the address setting
@@ -176,7 +177,11 @@ class HueLight {
 
   // Opens or closes the listener so that it matches the setting. Never throws: a problem is shown in the dashboard.
   async apply() {
-    if (!this.settings.enabled) return this.close();
+    if (!this.settings.enabled) {
+      await this.close();
+      return this.door ? this.door.open() : undefined;
+    }
+    if (this.door) await this.door.close();
     if (this.server) {
       const host = this.listenHost();
       // The setting changed, or Docker's address did. (If Docker's address merely cannot be read right now, leave a working listener alone.)
@@ -336,6 +341,7 @@ class HueLight {
       this.request(state, ip);
       return reply(200, 'OK');
     }
+    if (this.door && req.method === 'GET' && (p === '/' || p === '/admin')) return this.door.redirect(req, res); // a person, not diyHue
     return reply(404, 'Not found');
   }
 

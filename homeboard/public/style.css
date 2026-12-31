@@ -141,3 +141,40 @@ footer { flex: none; display: flex; justify-content: space-between; padding: 0.2
 .low-power #app, .low-power .ev, .low-power .box { text-shadow: none; }
 .low-power .icon { filter: none; }
 .low-power .bg { transition: none; }
+
+/* ---------- First-run setup ---------- */
+.setting-up .notice, .setting-up #warn { display: none; } /* the setup note says it all */
+#setup { position: fixed; inset: 0; z-index: 3; display: flex; align-items: center; justify-content: center; }
+#wifi, #finish {
+  width: 62rem; padding: 3.4rem 4rem; text-align: center; font-size: 2.2rem; line-height: 1.4;
+  background: rgba(10, 16, 26, 0.9); border: 0.1rem solid var(--line); border-radius: 1.6rem;
+}
+#setup h1 { font-size: 4.2rem; font-weight: 300; line-height: 1.2; margin-bottom: 1rem; }
+#setup .address { margin: 1.6rem 0; font-size: 5.2rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+#setup .small { margin-top: 1.6rem; font-size: 1.7rem; color: var(--muted); }
+.ask-wifi, .ask-wifi * { cursor: auto; }
+.ask-wifi #app { opacity: 0.25; }
+#wifi button, #wifi input, #wifi select { font: inherit; color: inherit; border: 0.15rem solid var(--line); border-radius: 0.8rem; background: rgba(255, 255, 255, 0.08); padding: 0.9rem 1.4rem; }
+#wifi select option { color: #000; background: #fff; }
+#wifi :focus-visible { outline: 0.3rem solid #7db4ff; outline-offset: 0.1rem; }
+#wifi :disabled { opacity: 0.5; }
+#wifiList { max-height: 40rem; overflow-y: auto; margin: 1.8rem 0 1.2rem; padding: 0.4rem; display: grid; gap: 0.8rem; }
+#wifiList:empty { display: none; }
+#wifiList button { display: flex; justify-content: space-between; align-items: baseline; gap: 2rem; text-align: left; }
+#wifiList .n { min-width: 0; overflow-wrap: anywhere; }
+#wifiList .s { flex: none; font-size: 1.7rem; color: var(--muted); }
+#wifiList .chosen { background: #2563c9; border-color: #7db4ff; }
+#wifiList .chosen .s { color: inherit; }
+#wifi .links { display: flex; justify-content: center; gap: 1.2rem; margin-top: 1.2rem; }
+#wifi .links button { font-size: 1.8rem; }
+#wifi label { display: block; margin-top: 1.8rem; text-align: left; }
+#wifi label input { display: block; width: 100%; margin-top: 0.5rem; font-size: 2.6rem; }
+#wifi #wifiGo { width: 100%; margin-top: 1.8rem; background: #2563c9; border-color: transparent; font-weight: 500; }
+#wifiMsg { min-height: 3rem; margin-top: 1.4rem; }
+#wifiMsg.bad { color: var(--bad); }
+#wifi .country { margin-top: 0.6rem; text-align: center; font-size: 1.7rem; color: var(--muted); }
+#wifi .country select { padding: 0.4rem 0.8rem; max-width: 30rem; }
+#wifi .keys { font-size: 1.8rem; color: var(--muted); }
+#wifi kbd { padding: 0 0.7rem; font: inherit; color: var(--fg); border: 0.15rem solid var(--line); border-radius: 0.5rem; }
+#wifiList button:focus-visible { background: rgba(125, 180, 255, 0.3); }
+#wifiList .chosen:focus-visible { background: #2563c9; }

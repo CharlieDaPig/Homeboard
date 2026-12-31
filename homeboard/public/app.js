@@ -286,6 +286,7 @@
     layers[0].classList.add('show');
     layers[1].classList.remove('show');
     front = 0;
+    heartbeat();
   }
 
   function pickNext() {
@@ -346,8 +347,32 @@
     }, ms);
   }
 
+  // The dashboard's preview never picks pictures itself: it shows whichever one the real screen last reported.
+  // Runs one at a time, and once more if asked meanwhile, so quick changes always end on the newest picture.
+  let following = false;
+  let followAgain = false;
+  async function followScreen() {
+    followAgain = true;
+    if (following) return;
+    following = true;
+    while (followAgain) {
+      followAgain = false;
+      try {
+        const { images, showing } = await getJson('/api/backgrounds');
+        const item = images.find((x) => x.name === showing);
+        if (item) {
+          if (!currentBg || currentBg.name !== item.name) await displayImage(item);
+        } else if (!images.length || !currentBg) showGradient(); // no pictures, or the screen has not reported yet
+      } catch {
+        /* tried again on the next change or reconnect */
+      }
+    }
+    following = false;
+  }
+
   async function startBackground() {
     document.documentElement.style.setProperty('--dim', String(CFG.display.backgroundDim));
+    if (PREVIEW) return followScreen();
     await advance();
     scheduleRotation();
   }
@@ -377,6 +402,145 @@
     }
   }
 
+  // ---------- First-run setup ----------
+  // Until a calendar link or Todoist token is added: with no network, ask for the Wi-Fi (only on the Pi itself);
+  // once connected, show where to go to finish, over the empty calendar.
+  let setupTimer = null;
+  let wifiShown = false;
+  let wifiChoice = null; // the chosen network, or { ssid: null, secure: true } for one typed by hand
+  let wifiBusy = false;
+  let wifiCountryAsked = false; // a country picked with the keys, waiting for Enter
+
+  async function checkSetup() {
+    clearTimeout(setupTimer);
+    let s;
+    try {
+      s = await getJson('/api/setup');
+    } catch {
+      setupTimer = setTimeout(checkSetup, 5000);
+      return;
+    }
+    const askWifi = s.pending && !s.online && s.local;
+    document.body.classList.toggle('setting-up', s.pending);
+    document.body.classList.toggle('ask-wifi', askWifi);
+    $('setup').hidden = !s.pending;
+    $('wifi').hidden = !askWifi;
+    $('finish').hidden = askWifi;
+    $('finishName').textContent = s.name;
+    $('finishNumber').textContent = s.number ? `If that does not open, try ${s.number}` : '';
+    if (askWifi && !wifiShown) findNetworks();
+    if (!askWifi && wifiShown) loadWeather(); // just connected
+    wifiShown = askWifi;
+    if (s.pending) setupTimer = setTimeout(checkSetup, 5000);
+  }
+
+  function wifiMessage(text, bad) {
+    $('wifiMsg').textContent = text;
+    $('wifiMsg').classList.toggle('bad', Boolean(bad));
+  }
+
+  function setWifiBusy(on) {
+    wifiBusy = on;
+    for (const e of $('wifi').elements) e.disabled = on;
+  }
+
+  function chooseNetwork(n, button) {
+    wifiChoice = n;
+    for (const b of $('wifiList').children) b.classList.toggle('chosen', b === button);
+    $('wifiNameRow').hidden = n.ssid !== null;
+    $('wifiPassRow').hidden = !n.secure;
+    $('wifiGo').hidden = false;
+    $('wifiPass').value = '';
+    wifiMessage('');
+    (n.ssid === null ? $('wifiName') : n.secure ? $('wifiPass') : $('wifiGo')).focus();
+  }
+
+  async function findNetworks(country) {
+    if (wifiBusy) return;
+    setWifiBusy(true);
+    wifiCountryAsked = false;
+    wifiChoice = null;
+    for (const id of ['wifiNameRow', 'wifiPassRow', 'wifiGo']) $(id).hidden = true;
+    $('wifiList').replaceChildren();
+    wifiMessage('Looking for Wi-Fi networks...');
+    try {
+      const r = await getJson('/api/wifi/networks' + (country ? `?country=${encodeURIComponent(country)}` : ''));
+      $('wifiCountry').replaceChildren(...r.countries.map((c) => Object.assign(el('option', '', c.name), { value: c.code })));
+      $('wifiCountry').value = r.country;
+      for (const n of r.networks) {
+        const b = el('button', '');
+        b.type = 'button';
+        b.append(el('span', 'n', n.ssid), el('span', 's', `${n.secure ? '' : 'No password, '}${n.signal >= 60 ? 'Strong' : n.signal >= 35 ? 'Good' : 'Weak'}`));
+        b.addEventListener('click', () => chooseNetwork(n, b));
+        $('wifiList').append(b);
+      }
+      wifiMessage(r.networks.length ? '' : 'No networks found. Check that the router is on, then press Look again.', true);
+    } catch (err) {
+      wifiMessage(err.message, true);
+    }
+    setWifiBusy(false);
+    ($('wifiList').firstChild || $('wifiAgain')).focus();
+  }
+
+  $('wifiAgain').addEventListener('click', () => findNetworks($('wifiCountry').value));
+  // With the keys, every press changes the country, so wait for Enter (or moving on) before looking again.
+  let countryByKeys = false;
+  $('wifiCountry').addEventListener('pointerdown', () => { countryByKeys = false; });
+  $('wifiCountry').addEventListener('change', () => {
+    if (!countryByKeys) return findNetworks($('wifiCountry').value);
+    wifiCountryAsked = true;
+    wifiMessage('Press Enter to look for networks again.');
+  });
+
+  // The whole step works with only a keyboard: up and down move, Enter chooses, Esc goes back to the list. (Tab works too.)
+  document.addEventListener('keydown', (e) => {
+    if (!wifiShown || wifiBusy || e.ctrlKey || e.altKey || e.metaKey) return;
+    const at = document.activeElement;
+    const country = $('wifiCountry');
+    if (at === country) countryByKeys = true;
+    const items = [...$('wifi').elements].filter((x) => x.offsetParent);
+    const i = items.indexOf(at);
+    const sideways = at.tagName !== 'INPUT' && at !== country; // there, left and right belong to the box itself
+    const step = e.key === 'ArrowDown' || (sideways && e.key === 'ArrowRight') ? 1 : e.key === 'ArrowUp' || (sideways && e.key === 'ArrowLeft') ? -1 : 0;
+    if (step || (i < 0 && e.key === 'Enter')) {
+      e.preventDefault();
+      if (at === country && wifiCountryAsked) return findNetworks(country.value);
+      items[i < 0 ? 0 : Math.max(0, Math.min(items.length - 1, i + step))].focus();
+    } else if (e.key === 'Escape') {
+      ($('wifiList').querySelector('.chosen') || $('wifiList').firstChild || $('wifiAgain')).focus();
+    } else if (e.key === 'Enter' && at === country) {
+      e.preventDefault();
+      findNetworks(country.value);
+    } else if (e.key === 'Enter' && at === $('wifiName')) {
+      e.preventDefault(); // the password comes next
+      $('wifiPass').focus();
+    }
+  });
+  $('wifiOther').addEventListener('click', () => chooseNetwork({ ssid: null, secure: true }, null));
+  $('wifi').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (wifiBusy || !wifiChoice) return;
+    const typed = wifiChoice.ssid === null;
+    const body = { ssid: typed ? $('wifiName').value : wifiChoice.ssid, password: wifiChoice.secure ? $('wifiPass').value : '', hidden: typed };
+    if (!body.ssid) return wifiMessage('Type the name of your Wi-Fi network.', true);
+    if (wifiChoice.secure && !typed && !body.password) return wifiMessage('Type your Wi-Fi password.', true);
+    setWifiBusy(true);
+    wifiMessage('Connecting. This can take up to a minute...');
+    try {
+      const res = await fetch('/api/wifi/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await res.json();
+      if (!res.ok) throw new Error(r.message);
+      wifiMessage('Connected.');
+      $('wifiPass').value = '';
+      await checkSetup();
+      setWifiBusy(false);
+    } catch (err) {
+      setWifiBusy(false);
+      wifiMessage(err.message, true);
+      if (wifiChoice.secure) $('wifiPass').focus();
+    }
+  });
+
   // ---------- Commands from the admin dashboard, and a heartbeat back to it ----------
   const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
 
@@ -387,14 +551,21 @@
     on('hello', (h) => {
       // The server restarted or settings changed while we were disconnected: start fresh.
       if (h.epoch !== CFG.epoch || h.version !== CFG.version) location.reload();
+      else if (PREVIEW) followScreen(); // catch up on anything missed while disconnected
     });
     on('reload', () => location.reload());
     on('refresh', () => {
+      checkSetup();
       loadCalendar();
       loadTasks();
       loadWeather();
       loadStatus();
     });
+    if (PREVIEW) {
+      on('screen-bg', followScreen);
+      on('backgrounds', followScreen);
+      return;
+    }
     on('next-bg', async () => {
       await advance();
       scheduleRotation();
@@ -430,6 +601,7 @@
     document.body.classList.toggle('low-power', Boolean(CFG.display.lowPower));
     if (PREVIEW) document.body.classList.add('preview');
     renderCalendar();
+    await checkSetup();
     loadWithRetry(loadCalendar);
     loadWithRetry(loadTasks);
     loadWithRetry(loadWeather);

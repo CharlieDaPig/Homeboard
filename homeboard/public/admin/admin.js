@@ -390,7 +390,17 @@
     const wrap = h('div', { class: 'preview-wrap' });
     const frame = h('iframe', { src: '/?preview=1', title: 'Live preview of the screen', tabindex: '-1' });
     wrap.append(frame);
-    const fit = () => (frame.style.transform = `scale(${wrap.clientWidth / 1080})`);
+    // Same size and shape as the real screen once it has reported in, so pictures are cropped the same way.
+    let [screenW, screenH] = [1080, 1920];
+    const fit = () => (frame.style.transform = `scale(${wrap.clientWidth / screenW})`);
+    function matchScreen(sc) {
+      if (!sc || !sc.width || !sc.height || (sc.width === screenW && sc.height === screenH)) return;
+      [screenW, screenH] = [sc.width, sc.height];
+      wrap.style.aspectRatio = `${screenW} / ${screenH}`;
+      frame.style.width = `${screenW}px`;
+      frame.style.height = `${screenH}px`;
+      fit();
+    }
     const ro = new ResizeObserver(fit);
     ro.observe(wrap);
     fit();
@@ -447,6 +457,7 @@
 
     function paint(o) {
       paintSetup(o);
+      matchScreen(o.screen);
       list.replaceChildren(...statusItems(o).map((i) =>
         h('div', { class: 'item' },
           pill(i.name, i.level),
@@ -468,7 +479,7 @@
 
     root.append(h('div', { class: 'stack' }, setup, h('div', { class: 'overview' },
       h('div', { class: 'stack' },
-        card('Live preview', 'The layout as it looks now. The background picture here can differ from the real screen.', wrap),
+        card('Live preview', 'What the screen is showing now, including the background picture.', wrap),
         card('Quick actions', null, h('div', { class: 'row' },
           act('Reload screen', '/actions/reload', (r) => (r.screens ? `Reloading ${plural(r.screens, 'screen')}.` : 'No screen is connected right now.')),
           act('Refresh data', '/actions/refresh-data', 'Calendar, tasks and weather will refresh now.'),
@@ -958,13 +969,29 @@
 
     root.append(h('div', { class: 'stack' },
       card('Settings', null, all),
-      card('Time zone', `The Pi's clock currently says ${new Date().toLocaleString([], { timeZone: power0.timezone })}. A wrong time zone shows the wrong time and the wrong "today" on the calendar.`, tzForm),
+      card('Time zone', `The Pi's clock currently says ${new Date().toLocaleString([], { timeZone: power0.timezone })}. A wrong time zone shows the wrong time and the wrong "today" on the calendar. ${clockChangeText(power0)}`, tzForm),
       card('Start over', 'Resetting undoes every change made from this dashboard, including your city and the calendars and task lists you picked, and goes back to the original settings.',
         h('div', { class: 'row' }, confirmButton('Reset all dashboard settings', 'Really reset everything?', async () => {
           await api('POST', '/settings/reset', {});
           toast('Reset. The screen is reloading.', 'good');
           reload();
         }, 'btn danger'), h('span', { class: 'muted small-text' }, st.overridden.length ? `${plural(st.overridden.length, 'setting')} changed from the dashboard.` : 'Nothing has been changed from the dashboard.')))));
+  }
+
+  // Times are the Pi's clock, which may differ from the device you are browsing on. `p` has the Pi's now and timezone.
+  function whenText(ts, p) {
+    const day = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: p.timezone });
+    const d = day(ts);
+    const time = new Date(ts).toLocaleTimeString([], { timeZone: p.timezone, hour: 'numeric', minute: '2-digit' });
+    if (d === day(p.now)) return `today at ${time}`;
+    if (d === day(p.now + 86400000)) return `tomorrow at ${time}`;
+    return `${new Date(ts).toLocaleDateString([], { timeZone: p.timezone, weekday: 'long' })} at ${time}`;
+  }
+
+  function clockChangeText(p) {
+    if (!p.clockChange) return 'This time zone never changes its clocks for daylight saving time. If your area does, pick the nearest big city in your time zone in the Time zone box on the Settings tab.';
+    const date = new Date(p.clockChange.at).toLocaleDateString([], { timeZone: p.timezone, month: 'long', day: 'numeric', year: 'numeric' });
+    return `Daylight saving time is automatic: the clock next goes ${p.clockChange.direction} on ${date}, and the on, off and restart times follow it.`;
   }
 
   // ------------------------------------------------------------------ System
@@ -1028,6 +1055,42 @@
       $('#logout').hidden = !isSet;
     };
     paintPassword();
+
+    // automatic restart of the Pi: off by default
+    const arBox = h('div');
+    const paintAutoRestart = (r) => {
+      const s = r.settings;
+      const enabled = h('input', { type: 'checkbox', checked: s.enabled });
+      const day = h('select', { value: s.day }, [['daily', 'Every day'], ['0', 'Every Sunday'], ['1', 'Every Monday'], ['2', 'Every Tuesday'], ['3', 'Every Wednesday'], ['4', 'Every Thursday'], ['5', 'Every Friday'], ['6', 'Every Saturday']].map(([v, t]) => h('option', { value: v }, t)));
+      const time = h('input', { type: 'time', value: s.time, required: true });
+      const times = h('div', { class: 'form cols' },
+        h('label', { class: 'field' }, h('span', null, 'How often'), day),
+        h('label', { class: 'field' }, h('span', null, 'Restart at'), time));
+      const sync = () => { times.style.opacity = enabled.checked ? '' : '0.5'; };
+      enabled.addEventListener('change', sync);
+      sync();
+      const err = h('div', { class: 'err', role: 'alert' });
+      arBox.replaceChildren(h('form', { class: 'form', novalidate: true, onsubmit: async (e) => {
+        e.preventDefault();
+        err.textContent = '';
+        const save = e.submitter;
+        if (save) save.disabled = true;
+        try {
+          paintAutoRestart(await api('PATCH', '/auto-restart', { enabled: enabled.checked, day: day.value, time: time.value }));
+          toast(enabled.checked ? 'Automatic restart saved.' : 'Saved. Automatic restart is off.', 'good');
+        } catch (ex) {
+          err.textContent = ex.message;
+          if (save) save.disabled = false;
+        }
+      } },
+      h('label', { class: 'check' }, enabled, 'Restart the Pi automatically'),
+      times,
+      h('div', { class: 'hint' }, r.next ? `Next restart: ${whenText(r.next, r)}.` : 'Automatic restart is off.'),
+      r.error ? h('div', { class: 'note warn' }, `The last automatic restart (${new Date(r.error.at).toLocaleString([], { timeZone: r.timezone })}) did not work: ${r.error.message}. Running the installer again on the Pi usually fixes this.`) : null,
+      err,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Save'))));
+    };
+    paintAutoRestart(await api('GET', '/auto-restart'));
 
     // logs
     const logBox = h('div', { class: 'logs', tabindex: '0', role: 'log', 'aria-label': 'Recent server messages' });
@@ -1104,6 +1167,7 @@
           btn('Reload screen', (e) => run(e.currentTarget, async () => toast((await api('POST', '/actions/reload')).screens ? 'Reloading the screen.' : 'No screen is connected right now (fine if the monitor is off).', 'good'))),
           o.canRestart ? confirmButton('Restart server', 'Really restart?', () => restart({ currentTarget: null }), 'btn danger') : h('span', { class: 'muted small-text' }, 'Restart is available when Homeboard runs as a background service (the normal Pi install).'),
           confirmButton('Reboot Pi', 'Really reboot?', () => rebootPi({ currentTarget: null }), 'btn danger'))),
+        card('Automatic restart', 'Restarts the whole Pi at a time you choose, the same as pressing Reboot Pi. Homeboard opens again by itself after a few minutes. Pick a time when nobody is looking at the screen, because the monitor may light up briefly.', arBox),
         card('Password (optional)', null, pwBox)),
       card('Recent server messages', 'Updates every few seconds.', logBox)));
 
@@ -1120,16 +1184,7 @@
     const hueBox = h('div');
     const lightBox = h('div');
 
-    // Times are the Pi's clock, which may differ from the device you are browsing on.
     const clockText = (hhmm) => new Date(2000, 0, 1, Number(hhmm.slice(0, 2)), Number(hhmm.slice(3))).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const whenText = (ts, p) => {
-      const day = (t) => new Date(t).toLocaleDateString('en-CA', { timeZone: p.timezone });
-      const d = day(ts);
-      const time = new Date(ts).toLocaleTimeString([], { timeZone: p.timezone, hour: 'numeric', minute: '2-digit' });
-      if (d === day(p.now)) return `today at ${time}`;
-      if (d === day(p.now + 86400000)) return `tomorrow at ${time}`;
-      return `${new Date(ts).toLocaleDateString([], { timeZone: p.timezone, weekday: 'long' })} at ${time}`;
-    };
 
     const refresh = async () => {
       st = await api('GET', '/power');
@@ -1143,7 +1198,7 @@
     // ---- status and the On / Off now buttons ----
     let statusKey = '';
     function paintStatus(p, force = false) {
-      const key = JSON.stringify([p.applied, p.manual, p.manualUntil, p.next, p.display, p.last && p.last.at, p.failing, p.settings, p.hue.linked]);
+      const key = JSON.stringify([p.applied, p.manual, p.manualUntil, p.next, p.display, p.last && p.last.at, p.failing, p.settings, p.hue.linked, p.timezone, p.clockChange]);
       if (!force && key === statusKey) return;
       statusKey = key;
       const s = p.settings;
@@ -1168,6 +1223,7 @@
       }, 'Got it - this warning is now cleared.');
       statusBox.replaceChildren(card('Screen power', `The Pi's clock says ${new Date(p.now).toLocaleTimeString([], { timeZone: p.timezone, hour: 'numeric', minute: '2-digit' })} (${p.timezone.replace(/_/g, ' ')})`,
         h('div', { class: 'row', style: { marginBottom: '10px' } }, pill(state[0], state[1]), h('span', { class: 'small-text muted' }, line)),
+        h('p', { class: 'small-text muted' }, clockChangeText(p)),
         h('div', { class: 'row' },
           btn('Turn on now', (e) => setScreen(e, 'on'), p.applied === 'off' ? 'btn primary' : 'btn'),
           btn('Turn off now', (e) => setScreen(e, 'off')),
