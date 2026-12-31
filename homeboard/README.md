@@ -1,6 +1,6 @@
 # Homeboard
 
-> **New here? Follow [START-HERE.md](START-HERE.md)**, a step-by-step guide from an empty SD card to a working screen. This README is the reference.
+> **New here? Follow [START-HERE.md](START-HERE.md)**, a step-by-step guide from an empty SD card to a working screen, including the ready-made card file that needs no commands. This README is the reference.
 
 A self-hosted, DAKboard-style screen for a **vertical monitor**: clock and date on top, a rolling month calendar (from a secret Google Calendar link), your to-dos (Todoist), and the weather (Open-Meteo) along the bottom, over rotating background photos. An **admin dashboard** (`/admin`) lets you watch the screen and change how it behaves from your PC or phone: picture timing, uploads, calendar links, your Todoist token, weather, and more.
 

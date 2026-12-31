@@ -1,8 +1,31 @@
 # Homeboard Setup Guide
 
-Follow this from top to bottom. It takes about 30 minutes. There is no Google sign-in to set up — just two things to copy and paste into the dashboard.
+There are two ways to set up Homeboard:
+
+- **The easy way: the ready-made card.** Download one file, put it on an SD card, and plug it in. The screen asks you the rest. No commands to type. Start right below.
+- **The standalone version.** Add Homeboard to a Raspberry Pi you already set up yourself. Skip to "Before you start".
+
+Either way there is no Google sign-in to set up — just two things to copy and paste into the dashboard.
+
+## The easy way: the ready-made card
+
+You need a Raspberry Pi 3, 4 or 5 with its power supply, a microSD card of 16 GB or more, your monitor and its HDMI cable, a keyboard (a mouse is optional), and a computer that can write the card. **Everything on the card is erased.**
+
+1. **Download the card file:** [homeboard.img.xz](https://github.com/CharlieDaPig/Homeboard/releases/latest/download/homeboard.img.xz) (about 1.6 GB). Do not unpack it.
+2. **Install Raspberry Pi Imager** from raspberrypi.com/software and open it. Choose your Pi model. For the operating system, scroll to the bottom of the list, choose **Use custom**, and pick the file you downloaded. Then choose your SD card.
+3. If it offers to customize settings, say **no** or skip it. Homeboard asks for what it needs on its own screen. Let it write the card.
+4. **Put the card in the Pi.** Connect the monitor to the HDMI port next to the Pi's power port, connect the keyboard, and plug in the power. The desktop shows for about a minute before Homeboard opens. That is normal.
+5. **Is the picture the right way up?** Press the left and right arrow keys until it is, then press Enter.
+6. **Choose your Wi-Fi** with the up and down arrow keys, press Enter, type the password, and press Enter again. (With a network cable plugged in, this step is skipped.)
+7. The screen now shows an empty calendar and an address. On your phone or PC, on the same Wi-Fi, open **homeboard.local** and carry on with **Part 3**. You can skip Parts 1, 2 and 4.
+
+If a later part of this guide asks for the Pi's username or password, both are `homeboard`. Logging in from another computer (SSH) is off until you turn it on in the dashboard.
+
+---
 
 ## Before you start
+
+From here on is the standalone version, which takes about 30 minutes. If you used the ready-made card, go to Part 3.
 
 The whole setup is four parts: prepare the Raspberry Pi, copy Homeboard onto it and run one command, finish setting up in the dashboard (your weather city, calendar link, Todoist token, pictures), then reboot.
 
@@ -13,11 +36,11 @@ You need:
 - A keyboard and mouse for the Pi, just for the first setup
 - A PC, Mac or phone on the same Wi-Fi network as the Pi (for Option C in Part 2, it can be on any network)
 - The Google account that holds your calendar, and a (free) Todoist account for your to-do list
-- The file **homeboard.zip** (this guide came inside it)
+- The file **homeboard.zip**: [download it here](https://github.com/CharlieDaPig/Homeboard/releases/latest/download/homeboard.zip) (this guide is inside it too)
 
 When it works, the Pi boots straight into the screen: calendar on top, tasks in the middle, weather on the bottom. You then control it from any device on your home network with an **admin dashboard** (no password needed): change how often the pictures rotate, add pictures from your PC, check your calendar link and Todoist token, see the weather data, switch the monitor off at night, and more (Part 5). By default the monitor turns itself off at 10:00 PM and back on at 7:00 AM, by the Pi telling it over the HDMI cable (HDMI-CEC); you can change that in the dashboard. If the monitor is plugged into a Philips Hue smart plug, Homeboard can cut its power too (Part 5). Part 6 is optional: it lets the Hue app switch the monitor even without a smart plug, by running diyHue (a Hue Bridge lookalike) on this same Pi or on another computer.
 
-Two things to know. Tasks come from **Todoist**, not Google Tasks or Google Keep — you move your to-dos to Todoist yourself (Part 3 has a note on this). And this was not tested on real Pi hardware, so if a step does not match what you see, ask Claude to fix it.
+Two things to know. Tasks come from **Todoist**, not Google Tasks or Google Keep — you move your to-dos to Todoist yourself (Part 3 has a note on this). And not every step has been tried on a real Pi, so if a step does not match what you see, ask Claude to fix it.
 
 ---
 
