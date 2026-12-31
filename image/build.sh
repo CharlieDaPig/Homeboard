@@ -111,6 +111,8 @@ bash "$REPO/image/boot-test.sh" "$ROOT"
 
 fstrim "$ROOT" || true
 umount -R "$ROOT"
+sync
+udevadm settle
 e2fsck -fy "${LOOP}p2" || [ $? -le 1 ]
 losetup -d "$LOOP"; LOOP=""
 

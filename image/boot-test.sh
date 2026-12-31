@@ -6,12 +6,24 @@ set -Eeuo pipefail
 IMAGE_ROOT="$1"
 T="$(mktemp -d -p "${WORK_BASE:-/var/tmp}")"
 NAME=homeboard-test
-cleanup() { set +e; machinectl terminate "$NAME" 2>/dev/null; sleep 3; umount "$T/m"; rm -rf --one-file-system "$T"; }
+PID=""
+# The image can only be closed once the container has really stopped and its layer is unmounted.
+cleanup() {
+  local code=$?
+  set +e
+  machinectl terminate "$NAME" 2>/dev/null
+  [ -n "$PID" ] && timeout 60 tail --pid="$PID" -f /dev/null
+  for _ in $(seq 30); do mountpoint -q "$T/m" || break; umount "$T/m" 2>/dev/null || sleep 1; done
+  if mountpoint -q "$T/m"; then echo "FAILED: the test copy could not be closed"; exit 1; fi
+  rm -rf --one-file-system "$T"
+  exit "$code"
+}
 trap cleanup EXIT
 mkdir -p "$T/up" "$T/work" "$T/m"
 mount -t overlay overlay -o "lowerdir=$IMAGE_ROOT,upperdir=$T/up,workdir=$T/work" "$T/m"
 : >"$T/m/etc/fstab" # the card's partitions do not exist here
 systemd-nspawn -q -b -D "$T/m" -M "$NAME" --private-network >"$T/console.log" 2>&1 &
+PID=$!
 inside() { nsenter -t "$(machinectl show "$NAME" -p Leader --value)" -m -u -i -n -p -- "$@"; }
 up=0
 for _ in $(seq 60); do
