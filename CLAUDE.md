@@ -4,7 +4,7 @@ Self-hosted DAKboard-style dashboard for a vertical monitor on a Raspberry Pi (N
 dependencies). Everything lives in `homeboard/`: a Node HTTP server (`server.js`, `lib/`) and a plain
 HTML/CSS/JS front end (`public/`) — the screen itself and the `/admin` dashboard.
 
-Calendar and tasks need no sign-in: a Google Calendar secret iCal link (`lib/ical.js` for the RRULE
+Calendar and tasks need no sign-in: a secret iCal link from Google Calendar or Outlook (`lib/ical.js` for the RRULE
 reader, `lib/calendars.js` for the source list) and a Todoist API token (`lib/todoist.js`). There is no
 Google OAuth anywhere in this project.
 

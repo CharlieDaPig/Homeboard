@@ -28,4 +28,4 @@ All of the above pass on every run and don't touch the network, a real Pi, or an
 do **not** cover: HDMI-CEC, the Hue plug, diyHue, and actually switching the screen (`lib/display.js`,
 `lib/hue.js`, `lib/huelight.js`, `lib/power.js`) have no automated tests here — they were checked by
 reading the code carefully and, for the parts a real user could try, by hand against real hardware. Nor is
-there a check against a real Google Calendar feed or a real Todoist account, only the fakes above.
+there a check against a real Google Calendar or Outlook feed or a real Todoist account, only the fakes above.

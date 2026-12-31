@@ -241,5 +241,27 @@ test('a moved instance can arrive into the window from outside it, with no lefto
   assert.strictEqual(r.events[0].title, 'Standup (pushed a week)');
 });
 
+// ---------------------------------------------------------------- Outlook feeds
+
+test('Outlook: Windows zone names work, across DST, with a moved and an excluded instance', () => {
+  const Z = 'TZID=Eastern Standard Time';
+  const body =
+    `BEGIN:VEVENT\nUID:o1\nDTSTART;${Z}:20260302T090000\nDTEND;${Z}:20260302T093000\nRRULE:FREQ=WEEKLY;UNTIL=20260330T130000Z;INTERVAL=1;BYDAY=MO;WKST=SU\nEXDATE;${Z}:20260316T090000\nSUMMARY:Standup\nEND:VEVENT\n` +
+    `BEGIN:VEVENT\nUID:o1\nRECURRENCE-ID;${Z}:20260323T090000\nDTSTART;${Z}:20260324T110000\nDTEND;${Z}:20260324T113000\nSUMMARY:Moved\nEND:VEVENT\n`;
+  const r = parseIcs(ics(body), win('2026-03-01', '2026-04-01'));
+  assert.deepStrictEqual(starts(r), ['2026-03-02T14:00:00.000Z', '2026-03-09T13:00:00.000Z', '2026-03-24T15:00:00.000Z', '2026-03-30T13:00:00.000Z']);
+});
+
+test('Outlook: every Windows zone in the table is one Intl accepts', () => {
+  const zones = require('../homeboard/lib/winzones.js');
+  for (const tz of Object.values(zones)) new Intl.DateTimeFormat('en-US', { timeZone: tz });
+});
+
+test('an unrecognised zone name falls back to this machine\'s zone instead of dropping the event', () => {
+  const body = 'BEGIN:VEVENT\nUID:1\nDTSTART;TZID=Customized Time Zone:20260315T090000\nDTEND;TZID=Customized Time Zone:20260315T100000\nSUMMARY:Lunch\nEND:VEVENT\n';
+  const r = parseIcs(ics(body), win('2026-03-01', '2026-04-01'));
+  assert.deepStrictEqual(starts(r), [new Date(2026, 2, 15, 9).toISOString()]);
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

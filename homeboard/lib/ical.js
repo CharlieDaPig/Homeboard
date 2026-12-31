@@ -3,6 +3,8 @@
 // window. No third-party packages. Deliberately does not use VTIMEZONE blocks; a TZID is resolved with
 // the Intl time zone database built into Node, which is what "use Intl for the zone maths" means below.
 
+const WINDOWS_ZONES = require('./winzones');
+
 const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const MAX_CANDIDATES = 50000; // safety net against a malformed rule that never advances or never ends
 
@@ -136,9 +138,25 @@ function zonedEpoch(y, mo, d, h, mi, s, tz) {
   return guess;
 }
 
+// A TZID as written in a feed -> a zone name Intl accepts. Google writes IANA names; Outlook writes Windows
+// names ("Eastern Standard Time") or its own labels ("Customized Time Zone", "tzone://Microsoft/Custom").
+// A name nobody recognises is read as this machine's own zone, so the event still shows instead of vanishing.
+const zoneCache = new Map();
+function resolveZone(tzid) {
+  if (zoneCache.has(tzid)) return zoneCache.get(tzid);
+  let tz = /^tzone:\/\/Microsoft\/Utc$/i.test(tzid) ? 'UTC' : WINDOWS_ZONES[tzid] || tzid;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+  } catch {
+    tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  }
+  zoneCache.set(tzid, tz);
+  return tz;
+}
+
 // Parses a DTSTART/DTEND/EXDATE/RDATE/RECURRENCE-ID style property into a normalised value.
 // kind: 'date' (all-day) | 'instant' (has a real UTC instant, whatever the source time zone was).
-function parseDateValue(prop, tzids) {
+function parseDateValue(prop) {
   const v = prop.value.trim();
   const isDateOnly = (prop.params.VALUE || [])[0] === 'DATE' || /^\d{8}$/.test(v);
   if (isDateOnly) {
@@ -153,7 +171,7 @@ function parseDateValue(prop, tzids) {
   const tzid = (prop.params.TZID || [])[0];
   if (z) return { kind: 'instant', epoch: Date.UTC(y, mo - 1, d, h, mi, s), y, mo, d, h, mi, s, tz: 'UTC' };
   if (tzid) {
-    const tz = tzids && tzids.has(tzid) ? tzid : tzid; // Intl throws for a bad zone; caller catches that per-event
+    const tz = resolveZone(tzid);
     return { kind: 'instant', epoch: zonedEpoch(y, mo, d, h, mi, s, tz), y, mo, d, h, mi, s, tz };
   }
   // Floating time: no particular zone, so it means whatever this machine's own zone is.
@@ -496,7 +514,7 @@ function eventOccurrences(comp, windowStart, windowEnd, selfEmail) {
 // throws if the text as a whole is not an ICS feed at all.
 function parseIcs(text, { windowStart, windowEnd, selfEmail } = {}) {
   if (typeof text !== 'string' || !/BEGIN:VCALENDAR/i.test(text)) {
-    throw new Error('That address did not return a calendar (.ics) feed. Check that it is the "Secret address in iCal format", not the calendar\'s normal page address.');
+    throw new Error('That address did not return a calendar (.ics) feed. Check that it is the "Secret address in iCal format" (Google Calendar) or the ICS link (Outlook), not the calendar\'s normal page address.');
   }
   const comps = splitComponents(text).filter((c) => c.name === 'VEVENT');
 

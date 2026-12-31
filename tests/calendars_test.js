@@ -122,6 +122,22 @@ async function main() {
     await feeds2.close();
   });
 
+  await test('Outlook: a pasted HTML link becomes the ICS link, and is fetched with a browser User-Agent', async () => {
+    let ua = '';
+    const outlook = await startFakeCalendarServer({
+      '/owa/calendar/abc/def/calendar.ics': (req) => {
+        ua = req.headers['user-agent'] || '';
+        return oneEvent('o1', 'Outlook meeting', '20260315T140000Z', '20260315T150000Z');
+      },
+    });
+    const c = new Calendars(tmpFile());
+    c.add({ name: 'Outlook', link: `${outlook.base}/owa/calendar/abc/def/calendar.html` });
+    const { events } = await c.getCalendarEvents('2026-03-01T00:00:00Z', '2026-04-01T00:00:00Z');
+    assert.strictEqual(events[0].title, 'Outlook meeting');
+    assert.match(ua, /^Mozilla/);
+    await outlook.close();
+  });
+
   await fake.close();
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exitCode = fail ? 1 : 0;

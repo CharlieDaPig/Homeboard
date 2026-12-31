@@ -5,7 +5,7 @@ There are two ways to set up Homeboard:
 - **The easy way: the ready-made card.** Download one file, put it on an SD card, and plug it in. The screen asks you the rest. No commands to type. Start right below.
 - **The standalone version.** Add Homeboard to a Raspberry Pi you already set up yourself. Skip to "Before you start".
 
-Either way there is no Google sign-in to set up — just two things to copy and paste into the dashboard.
+Either way there is no Google or Microsoft sign-in to set up — just two things to copy and paste into the dashboard.
 
 ## The easy way: the ready-made card
 
@@ -35,7 +35,7 @@ You need:
 - Your vertical monitor and the right HDMI cable (the Pi 4 and 5 use micro-HDMI). For the automatic power on and off, the monitor should support **HDMI-CEC**, which most TVs do and many computer monitors do not (see "Turning the monitor off at night" in Part 5).
 - A keyboard and mouse for the Pi, just for the first setup
 - A PC, Mac or phone on the same Wi-Fi network as the Pi (for Option C in Part 2, it can be on any network)
-- The Google account that holds your calendar, and a (free) Todoist account for your to-do list
+- The Google or Outlook account that holds your calendar, and a (free) Todoist account for your to-do list
 - The file **homeboard.zip**: [download it here](https://github.com/CharlieDaPig/Homeboard/releases/latest/download/homeboard.zip) (this guide is inside it too)
 
 When it works, the Pi boots straight into the screen: calendar on top, tasks in the middle, weather on the bottom. You then control it from any device on your home network with an **admin dashboard** (no password needed): change how often the pictures rotate, add pictures from your PC, check your calendar link and Todoist token, see the weather data, switch the monitor off at night, and more (Part 5). By default the monitor turns itself off at 10:00 PM and back on at 7:00 AM, by the Pi telling it over the HDMI cable (HDMI-CEC); you can change that in the dashboard. If the monitor is plugged into a Philips Hue smart plug, Homeboard can cut its power too (Part 5). Part 6 is optional: it lets the Hue app switch the monitor even without a smart plug, by running diyHue (a Hue Bridge lookalike) on this same Pi or on another computer.
@@ -148,14 +148,25 @@ Click **Set location** (or the **Weather** tab), type your city, press **Search*
 
 ### Step 2. Get your calendar's secret link
 
-Open the **Calendar & Tasks** tab. Google Calendar can hand out a private address that shows your events with no sign-in and no expiry.
+Open the **Calendar & Tasks** tab. Google Calendar and Outlook can both hand out a private address that shows your events with no sign-in. Follow the steps for the one you use (or both).
+
+#### Google Calendar
 
 1. On a computer, open **Google Calendar** (calendar.google.com), click the gear icon, then **Settings**.
 2. Under "Settings for my calendars" (left side), click the calendar you want to show.
 3. Click **Integrate calendar**, then copy **Secret address in iCal format**.
-4. Back in the dashboard, paste it into **Secret calendar link**, type a name (for example "Home"), and press **Add calendar**. Repeat for more calendars — each gets its own colour automatically.
 
-A school or work Google account sometimes hides this option. Treat the link like a password: anyone who has it can see your events. If it ever leaks, click **Reset** next to it in Google Calendar, then paste the new link into the dashboard the same way.
+#### Outlook
+
+1. On a computer, open Outlook in a web browser (outlook.live.com, or outlook.office.com for a work or school account), click the gear icon, then **Calendar**, then **Shared calendars**.
+2. Under **Publish a calendar**, pick your calendar, choose to share all details, and click **Publish**.
+3. Copy the **ICS** link (not the HTML one).
+
+#### Add it to the dashboard
+
+Back in the dashboard, paste it into **Secret calendar link**, type a name (for example "Home"), and press **Add calendar**. Repeat for more calendars — each gets its own colour automatically.
+
+A school or work account sometimes hides this option. Outlook can take a while (sometimes hours) to pass on changes you make to your calendar. Treat the link like a password: anyone who has it can see your events. If it ever leaks, click **Reset** next to it in Google Calendar, or unpublish and publish the calendar again in Outlook. Then remove the old calendar from the dashboard and add the new link the same way.
 
 ### Step 3. Get your Todoist token
 

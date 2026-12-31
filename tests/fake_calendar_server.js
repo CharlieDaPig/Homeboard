@@ -2,7 +2,7 @@
 // A tiny HTTP server that hands back canned .ics text, for tests/calendars_test.js.
 const http = require('http');
 
-// feeds: { [urlPath]: icsText | () => icsText }
+// feeds: { [urlPath]: icsText | (req) => icsText }
 function startFakeCalendarServer(feeds) {
   const server = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -11,7 +11,7 @@ function startFakeCalendarServer(feeds) {
       res.writeHead(404);
       return res.end('not found');
     }
-    const text = typeof feed === 'function' ? feed() : feed;
+    const text = typeof feed === 'function' ? feed(req) : feed;
     res.writeHead(200, { 'Content-Type': 'text/calendar; charset=utf-8' });
     res.end(text);
   });

@@ -836,13 +836,20 @@
 
   function calendarGuide() {
     return h('div', { class: 'steps' },
-      h('p', { class: 'muted small-text' }, 'Google Calendar can hand out a private link that shows your events without signing in, and it never expires. Do this once per calendar you want on the screen.'),
+      h('p', { class: 'muted small-text' }, 'Google Calendar and Outlook can both hand out a private link that shows your events without signing in. Do this once per calendar you want on the screen.'),
+      h('h4', null, 'Google Calendar'),
       h('ol', null,
         h('li', null, 'On a computer, open ', ext('https://calendar.google.com', 'Google Calendar'), ', click the gear icon, then Settings.'),
         h('li', null, 'Under "Settings for my calendars" (left side), click the calendar you want.'),
         h('li', null, 'Click "Integrate calendar", then copy "Secret address in iCal format".'),
-        h('li', null, 'Paste it below.')),
-      h('p', { class: 'muted small-text' }, 'A school or work account may hide this option. If your secret link ever leaks, come back here and press "Reset" next to it in Google Calendar, then paste the new link below.'));
+        h('li', null, 'Paste it above.')),
+      h('h4', null, 'Outlook'),
+      h('ol', null,
+        h('li', null, 'On a computer, open ', ext('https://outlook.live.com/calendar', 'Outlook on the web'), ' (for a work or school account, ', ext('https://outlook.office.com/calendar', 'use this one'), ') and click the gear icon.'),
+        h('li', null, 'Click Calendar, then "Shared calendars".'),
+        h('li', null, 'Under "Publish a calendar", pick your calendar, choose to share all details, and click Publish.'),
+        h('li', null, 'Copy the ICS link (not the HTML one) and paste it above.')),
+      h('p', { class: 'muted small-text' }, 'A school or work account may hide this option. If a link ever leaks, press "Reset" next to it in Google Calendar, or unpublish and publish again in Outlook. Then remove the old calendar here and add the new link.'));
   }
 
   function todoistGuide() {
@@ -902,7 +909,7 @@
     async function buildAddForm() {
       const { calendars } = await api('GET', '/calendars');
       const name = h('input', { type: 'text', placeholder: 'Home', maxLength: 60 });
-      const link = h('input', { type: 'text', placeholder: 'https://calendar.google.com/calendar/ical/.../private-.../basic.ics', autocomplete: 'off', spellcheck: 'false' });
+      const link = h('input', { type: 'text', placeholder: 'Paste the link from Google Calendar or Outlook', autocomplete: 'off', spellcheck: 'false' });
       const color = h('input', { type: 'color', value: nextColor(calendars.length) });
       const err = h('span', { class: 'err', role: 'alert' });
       const form = h('form', { class: 'form', onsubmit: async (e) => {

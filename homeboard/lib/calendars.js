@@ -1,5 +1,5 @@
 'use strict';
-// The list of calendar sources (each a secret iCal link) shown on the screen, and fetching/parsing them.
+// The list of calendar sources (each a secret iCal link, from Google Calendar or Outlook) shown on the screen, and fetching/parsing them.
 // No npm dependencies: lib/ical.js does the actual reading.
 const fs = require('fs');
 const path = require('path');
@@ -53,10 +53,19 @@ function guessSelfEmail(link) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;
 }
 
+// Outlook's "Publish a calendar" links look like https://outlook.live.com/owa/calendar/.../calendar.ics
+// (outlook.office365.com for work or school accounts).
+const isOutlookLink = (link) => /^https?:\/\/[^/]+\/owa\/calendar\//i.test(link);
+
+// Microsoft's servers answer with an error unless the request looks like it comes from a web browser.
+const BROWSER_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 function normalizeLink(raw) {
   const trimmed = String(raw || '').trim();
   const httpsIfy = trimmed.replace(/^webcal:\/\//i, 'https://');
-  if (!/^https?:\/\//i.test(httpsIfy)) throw new Error('The link should start with https:// (or webcal://). Paste the "Secret address in iCal format" from Google Calendar.');
+  if (!/^https?:\/\//i.test(httpsIfy)) throw new Error('The link should start with https:// (or webcal://). Paste the "Secret address in iCal format" from Google Calendar, or the ICS link from Outlook.');
+  // Outlook shows an HTML link and an ICS link side by side; if the HTML one was pasted, use its ICS twin.
+  if (isOutlookLink(httpsIfy)) return httpsIfy.replace(/\/(?:calendar|index)\.html(?:[?#].*)?$/i, '/calendar.ics');
   return httpsIfy;
 }
 
@@ -121,12 +130,14 @@ class Calendars {
 
   async fetchOne(link) {
     let res;
+    const headers = { Accept: 'text/calendar, text/plain, */*' };
+    if (isOutlookLink(link)) headers['User-Agent'] = BROWSER_UA;
     try {
-      res = await fetch(link, { signal: AbortSignal.timeout(20000), headers: { Accept: 'text/calendar, text/plain, */*' } });
+      res = await fetch(link, { signal: AbortSignal.timeout(20000), headers });
     } catch (err) {
       throw new Error(err.name === 'TimeoutError' ? 'The calendar did not answer in time.' : `Could not reach the calendar link (${err.message}).`);
     }
-    if (!res.ok) throw new Error(`The calendar link returned an error (HTTP ${res.status}). If you reset the secret link, paste the new one in.`);
+    if (!res.ok) throw new Error(`The calendar link returned an error (HTTP ${res.status}). If you reset or unpublished the link, paste the new one in.`);
     const len = Number(res.headers.get('content-length') || 0);
     if (len > MAX_BYTES) throw new Error('That calendar feed is unexpectedly large.');
     const text = await res.text();

@@ -19,14 +19,23 @@ Open http://localhost:3000 in a browser. Mock mode shows sample events, tasks an
 
 No sign-in, no OAuth app, nothing that can expire. Two steps, both from the dashboard's **Calendar & Tasks** tab.
 
-**Calendar**, from Google Calendar's own secret link:
+**Calendar**, from a secret link that Google Calendar or Outlook gives you.
+
+Google Calendar:
 
 1. On a computer, open Google Calendar, click the gear icon, then **Settings**.
 2. Under "Settings for my calendars" (left side), click the calendar you want.
 3. Click **Integrate calendar**, then copy **Secret address in iCal format**.
-4. Paste it into the dashboard's Calendar & Tasks tab, give it a name, and press **Add calendar**. Repeat for more calendars — each gets its own colour automatically.
 
-This link is read-only and does not expire. A school or work Google account sometimes hides this option. If a link ever leaks, press **Reset** next to it in Google Calendar and paste the new one in.
+Outlook (outlook.live.com, or outlook.office.com for work or school):
+
+1. Click the gear icon, then **Calendar**, then **Shared calendars**.
+2. Under **Publish a calendar**, pick your calendar, choose to share all details, and click **Publish**.
+3. Copy the **ICS** link (not the HTML one).
+
+Paste it into the dashboard's Calendar & Tasks tab, give it a name, and press **Add calendar**. Repeat for more calendars — each gets its own colour automatically.
+
+These links are read-only and do not expire. Outlook decides how often its link is updated, so changes can take a while to appear. A school or work account sometimes hides this option. If a link ever leaks, press **Reset** next to it in Google Calendar (or unpublish and publish again in Outlook), then add the new one.
 
 **Tasks**, from Todoist (move your to-dos there yourself first — Google gives personal accounts no API for Google Keep, and this avoids OAuth expiry entirely):
 
@@ -183,7 +192,7 @@ This setup assumes the current Raspberry Pi OS desktop (labwc, with the older LX
 
 ## Notes
 
-- **The calendar link is read-only and does not expire.** It is a secret, though: anyone who has it can see your calendar's events (not edit them). Treat it like a password, and reset it in Google Calendar if it ever leaks.
+- **The calendar link is read-only and does not expire.** It is a secret, though: anyone who has it can see your calendar's events (not edit them). Treat it like a password, and reset it in Google Calendar (or unpublish it in Outlook) if it ever leaks.
 - **Tasks come from Todoist, not Google Tasks.** Move your to-dos over yourself; Homeboard only reads Todoist's open tasks, it never writes back.
 - Completed tasks disappear on the next refresh. The screen is display-only, so it cannot check tasks off.
 - Weather data is from [Open-Meteo](https://open-meteo.com) (free for non-commercial use, no key). Keep the attribution in the footer.
@@ -203,6 +212,7 @@ lib/settings.js      Validated settings saved by the dashboard (data/settings.js
 lib/backgrounds.js   Picture folder: listing, safe upload, path checks, crops (data/crops.json)
 lib/calendars.js     The list of calendar links (data/calendars.json), fetching and merging them
 lib/ical.js          The iCal/RRULE reader (parsing and recurrence expansion), no dependencies
+lib/winzones.js      Windows time zone names used by Outlook feeds, mapped to standard ones
 lib/todoist.js       Todoist API client and the Todoist token (data/todoist.json)
 lib/weather.js       Open-Meteo client
 lib/system.js        Pi temperature, memory, storage, power flags
