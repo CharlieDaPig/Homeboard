@@ -64,6 +64,7 @@ header {
 .grid { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
 .day {
   position: relative; min-width: 0; min-height: 0; overflow: hidden;
+  container-type: size;
   border-top: 0.1rem solid var(--line);
   padding: 0.55rem 0.6rem 0;
 }
@@ -73,8 +74,9 @@ header {
 .day.today .num { text-shadow: none; }
 
 .ev {
-  display: flex; align-items: flex-start; gap: 0.5rem;
-  margin-top: 0.28rem; padding: 0.14rem 0.5rem;
+  /* Let a wrapped title use the space underneath the time. */
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere;
+  margin-top: 0.28rem; padding: 0.14rem 0.4rem;
   font-size: 1.42rem; line-height: 1.22;
   border-left: 0.3rem solid var(--c, #4285f4);
   background: rgba(0, 0, 0, 0.36);
@@ -82,10 +84,19 @@ header {
   overflow: hidden;
   text-shadow: none;
 }
-.ev .t { flex: none; font-size: 1.15rem; font-weight: 500; color: var(--muted); }
-.ev .n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.ev .t { display: inline-block; margin-right: 0.4rem; font-size: 0.82em; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .ev.allday { background: var(--c, #4285f4); color: var(--fg-c, #fff); border-left-color: transparent; font-weight: 500; }
 .more { margin-top: 0.25rem; padding-left: 0.5rem; font-size: 1.2rem; color: var(--muted); }
+
+/* Shorter week rows need tighter spacing on busy days. */
+@container (max-height: 14rem) {
+  .ev { margin-top: 0.16rem; padding: 0.08rem 0.36rem; font-size: 1.32rem; line-height: 1.16; }
+  .more { margin-top: 0.1rem; font-size: 1.1rem; }
+}
+@container (max-height: 12rem) {
+  .day .num { font-size: 1.5rem; }
+  .day:has(> .ev:nth-child(4)) .ev { margin-top: 0.12rem; padding-block: 0; font-size: 1.2rem; -webkit-line-clamp: 1; }
+}
 
 /* ---------- Tasks ---------- */
 #tasks { flex: 0 0 17%; min-height: 0; display: flex; flex-direction: column; padding: 0.8rem 2.6rem 0.4rem; position: relative; }
@@ -105,7 +116,7 @@ header {
 .empty { font-size: 1.8rem; color: var(--muted); padding-top: 0.5rem; }
 
 /* ---------- Weather ---------- */
-#weather { flex: none; position: relative; min-height: 21rem; display: flex; justify-content: space-between; align-items: flex-end; padding: 1rem 2.6rem 0.6rem; }
+#weather { flex: none; position: relative; min-height: 21rem; display: flex; justify-content: space-between; gap: 1.2rem; align-items: flex-end; padding: 1rem 2.6rem 0.6rem; }
 .now { display: flex; flex-direction: column; gap: 0.5rem; }
 .now .meta { display: flex; flex-direction: column; gap: 0.5rem; font-size: 2.1rem; }
 .now .meta div { display: flex; align-items: center; gap: 0.8rem; }
@@ -113,18 +124,19 @@ header {
 .now .main { display: flex; align-items: center; gap: 1.2rem; }
 .temp { font-size: 9.2rem; font-weight: 300; line-height: 1; letter-spacing: -0.02em; }
 .now .main .icon { width: 9.2rem; height: 9.2rem; }
-.forecast { display: flex; gap: 2.4rem; align-items: flex-end; padding-bottom: 0.6rem; }
-.fday { display: flex; flex-direction: column; align-items: center; gap: 0.7rem; min-width: 7.6rem; }
+.forecast { display: flex; flex: 1; max-width: 48rem; min-width: 0; align-items: flex-end; padding-bottom: 0.6rem; }
+.fday { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; gap: 0.7rem; }
 .fday .lbl { font-size: 2.2rem; font-weight: 400; letter-spacing: 0.03em; text-transform: uppercase; }
 .fday .icon { width: 5.6rem; height: 5.6rem; }
 .fday .pop { display: flex; align-items: center; gap: 0.35rem; font-size: 1.65rem; color: var(--muted); }
 .fday .pop .icon { width: 1.6rem; height: 1.6rem; }
-.fday .hl { font-size: 2.4rem; font-weight: 400; display: flex; gap: 1.1rem; }
+.fday .hl { font-size: 2.4rem; font-weight: 400; display: flex; gap: 0.8rem; }
 .fday .hl .lo { color: var(--muted); }
 .icon { display: inline-flex; filter: drop-shadow(0 0.1rem 0.4rem rgba(0, 0, 0, 0.5)); }
 .icon svg { width: 100%; height: 100%; }
 
-footer { flex: none; display: flex; justify-content: space-between; padding: 0.2rem 2.6rem 1.1rem; font-size: 1.2rem; color: var(--muted); }
+footer { flex: none; display: flex; justify-content: space-between; gap: 1.2rem; overflow-wrap: anywhere; padding: 0.2rem 2.6rem 1.1rem; font-size: 1.2rem; color: var(--muted); }
+footer span:last-child { flex: none; }
 
 /* ---------- Wide screens: calendar on the left, everything else on the right ---------- */
 @media (orientation: landscape) {
@@ -164,7 +176,7 @@ footer { flex: none; display: flex; justify-content: space-between; padding: 0.2
   background: rgba(10, 16, 26, 0.9); border: 0.1rem solid var(--line); border-radius: 1.6rem;
 }
 #setup h1 { font-size: 4.2rem; font-weight: 300; line-height: 1.2; margin-bottom: 1rem; }
-#setup .address { margin: 1.6rem 0; font-size: 5.2rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+#setup .address { margin: 1.6rem 0; font-size: 5.2rem; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; text-wrap: balance; }
 #setup .small { margin-top: 1.6rem; font-size: 1.7rem; color: var(--muted); }
 .ask-wifi, .ask-wifi * { cursor: auto; }
 .ask-wifi #app { opacity: 0.25; }
@@ -187,7 +199,7 @@ footer { flex: none; display: flex; justify-content: space-between; padding: 0.2
 #wifiMsg { min-height: 3rem; margin-top: 1.4rem; }
 #wifiMsg.bad { color: var(--bad); }
 #wifi .country { margin-top: 0.6rem; text-align: center; font-size: 1.7rem; color: var(--muted); }
-#wifi .country select { padding: 0.4rem 0.8rem; max-width: 30rem; }
+#wifi .country select { padding: 0.7rem 1rem; max-width: 30rem; font-size: 2rem; color: var(--fg); }
 #setup .keys { font-size: 1.8rem; color: var(--muted); }
 #setup kbd { padding: 0 0.7rem; font: inherit; color: var(--fg); border: 0.15rem solid var(--line); border-radius: 0.5rem; }
 #wifiList button:focus-visible { background: rgba(125, 180, 255, 0.3); }
