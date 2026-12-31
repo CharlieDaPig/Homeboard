@@ -68,6 +68,17 @@
       <label class="country">Country <select id="wifiCountry"></select></label>
       <p class="small">Using a network cable instead? Plug it in and this step is skipped.</p>
     </form>
+    <div id="turn" hidden>
+      <h1>Welcome to Homeboard</h1>
+      <p>Is the picture the right way up?</p>
+      <p class="keys">Press <kbd>&larr;</kbd> <kbd>&rarr;</kbd> to turn it and <kbd>Enter</kbd> when it looks right.</p>
+      <div class="links">
+        <button type="button" id="turnLeft">Turn left</button>
+        <button type="button" id="turnRight">Turn right</button>
+        <button type="button" id="turnDone">It looks right</button>
+      </div>
+      <p id="turnMsg" role="status"></p>
+    </div>
     <div id="finish" hidden>
       <h1>Almost done</h1>
       <p>On your phone or computer, using the same Wi-Fi, open a web browser and go to</p>

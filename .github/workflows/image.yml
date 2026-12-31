@@ -1,0 +1,23 @@
+# Builds the ready-made SD card image. Runs on the "image" branch, or by hand from the Actions tab.
+name: SD card image
+on:
+  push:
+    branches: [image]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: for t in tests/*_test.js; do node "$t"; done
+      - run: sudo apt-get update && sudo apt-get install -y systemd-container xz-utils
+      - run: sudo bash image/build.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homeboard-sd-card
+          path: out/
+          compression-level: 0
+          retention-days: 14

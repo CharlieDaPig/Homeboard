@@ -18,6 +18,7 @@
     return new Date(y, m - 1, d);
   };
 
+  const PREVIEW = new URLSearchParams(location.search).get('preview') === '1'; // the small picture in the dashboard
   let CFG;
   let calEvents = [];
   let calLoaded = false;
@@ -411,6 +412,36 @@
   let wifiBusy = false;
   let wifiCountryAsked = false; // a country picked with the keys, waiting for Enter
 
+  // A monitor on its side starts out sideways, so a wide picture means nobody has turned it yet.
+  let turning = window.innerWidth > window.innerHeight;
+  async function turnPicture(direction) {
+    if (!turning) return;
+    try {
+      const res = await fetch('/api/screen/turn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction }) });
+      const r = await res.json();
+      $('turnMsg').textContent = res.ok ? '' : r.message;
+    } catch (err) {
+      $('turnMsg').textContent = err.message;
+    }
+  }
+  function turnDone() {
+    turning = false;
+    checkSetup();
+  }
+  $('turnLeft').addEventListener('click', () => turnPicture('left'));
+  $('turnRight').addEventListener('click', () => turnPicture('right'));
+  $('turnDone').addEventListener('click', turnDone);
+  document.addEventListener('keydown', (e) => {
+    if ($('turn').hidden || $('setup').hidden || e.repeat) return;
+    if (e.key === 'ArrowLeft') turnPicture('left');
+    else if (e.key === 'ArrowRight') turnPicture('right');
+    else if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopImmediatePropagation(); // not also the first Wi-Fi network
+      turnDone();
+    }
+  });
+
   async function checkSetup() {
     clearTimeout(setupTimer);
     let s;
@@ -420,12 +451,14 @@
       setupTimer = setTimeout(checkSetup, 5000);
       return;
     }
-    const askWifi = s.pending && !s.online && s.local;
+    const askTurn = s.pending && s.local && turning && !PREVIEW;
+    const askWifi = s.pending && !s.online && s.local && !askTurn;
     document.body.classList.toggle('setting-up', s.pending);
-    document.body.classList.toggle('ask-wifi', askWifi);
+    document.body.classList.toggle('ask-wifi', askWifi || askTurn);
+    $('turn').hidden = !askTurn;
     $('setup').hidden = !s.pending;
     $('wifi').hidden = !askWifi;
-    $('finish').hidden = askWifi;
+    $('finish').hidden = askWifi || askTurn;
     $('finishName').textContent = s.name;
     $('finishNumber').textContent = s.number ? `If that does not open, try ${s.number}` : '';
     if (askWifi && !wifiShown) findNetworks();
@@ -542,7 +575,6 @@
   });
 
   // ---------- Commands from the admin dashboard, and a heartbeat back to it ----------
-  const PREVIEW = new URLSearchParams(location.search).get('preview') === '1';
 
   function connectEvents() {
     if (!window.EventSource) return;

@@ -186,6 +186,30 @@ async function pictureSet(on, d) {
   return { ok: true, method: d.method, message: `Screen ${on ? 'on' : 'off'} (vcgencmd)` };
 }
 
+// ---------------------------------------------------------------- which way up (first-run setup)
+const TURNS = ['normal', '90', '180', '270'];
+function nextTurn(now, direction) {
+  const i = Math.max(0, TURNS.indexOf(now || 'normal'));
+  return TURNS[(i + (direction === 'left' ? 3 : 1)) % 4];
+}
+
+// Turns the picture a quarter at a time and keeps it that way: kanshi is what Raspberry Pi OS uses to put the screen
+// settings back after a restart or when the monitor is plugged in again.
+async function turn(direction, home = os.homedir()) {
+  const { env } = sessionEnv();
+  const listed = await exec('wlr-randr', [], env);
+  const outputs = listed.ok ? parseRandr(listed.out).filter((o) => o.enabled) : [];
+  if (!outputs.length) throw new Error('The picture cannot be turned from here. Press Enter to go on.');
+  const to = nextTurn(outputs[0].transform, direction);
+  const r = await exec('wlr-randr', outputs.flatMap((o) => ['--output', o.name, '--transform', to]), env);
+  if (!r.ok) throw new Error(`The picture could not be turned (${r.err}).`);
+  const file = path.join(home, '.config', 'kanshi', 'config');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (fs.existsSync(file) && !fs.existsSync(`${file}.before-homeboard`)) fs.copyFileSync(file, `${file}.before-homeboard`);
+  fs.writeFileSync(file, `profile {\n${outputs.map((o) => `\toutput ${o.name} enable transform ${to}\n`).join('')}}\n`);
+  return to;
+}
+
 // ---------------------------------------------------------------- HDMI-CEC
 // cec-client can only be run once at a time (it takes over the adapter), so every call waits for the one before.
 let cecQueue = Promise.resolve();
@@ -338,4 +362,4 @@ async function set(on, opts = {}) {
   return { ok: false, method: 'cec', message: c.message };
 }
 
-module.exports = { detect, set, cecStatus, parseRandr, parseWlopm, parsePower };
+module.exports = { detect, set, turn, nextTurn, cecStatus, parseRandr, parseWlopm, parsePower };

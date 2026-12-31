@@ -102,6 +102,7 @@ if [ "$UNINSTALL" = 1 ]; then
   run rm -f "$XDG_FILE"
   [ -f /etc/sudoers.d/homeboard-timezone ] && run $SUDO rm -f /etc/sudoers.d/homeboard-timezone
   [ -f /etc/sudoers.d/homeboard-reboot ] && run $SUDO rm -f /etc/sudoers.d/homeboard-reboot
+  [ -f /etc/sudoers.d/homeboard-ssh ] && run $SUDO rm -f /etc/sudoers.d/homeboard-ssh
   [ -f /etc/sudoers.d/homeboard-wifi ] && run $SUDO rm -f /etc/sudoers.d/homeboard-wifi
   [ -L "$HOME/Desktop/Homeboard pictures" ] && run rm -f "$HOME/Desktop/Homeboard pictures"
   ok "Left your config.json, credentials.json, token.json and pictures in place."
@@ -166,13 +167,13 @@ if [ -f "$DIR/config.json" ] && grep -q '"host"[[:space:]]*:[[:space:]]*"127.0.0
 fi
 
 say "Starting the server at every boot (systemd)"
-if command -v systemctl >/dev/null 2>&1 && { [ -d /run/systemd/system ] || [ "$DRY" = 1 ]; }; then
+if command -v systemctl >/dev/null 2>&1 && { [ -d /run/systemd/system ] || [ "$DRY" = 1 ] || [ -n "${HOMEBOARD_IMAGE:-}" ]; }; then
   tmp="$(mktemp)"
   cat >"$tmp" <<UNITFILE
 [Unit]
 Description=Homeboard dashboard server
-After=network-online.target
-Wants=network-online.target
+# Not network-online: without a network yet, the screen has to come up quickly to ask for the Wi-Fi.
+After=network.target
 
 [Service]
 Type=simple
@@ -189,9 +190,10 @@ WantedBy=multi-user.target
 UNITFILE
   run $SUDO install -m 644 "$tmp" "$UNIT"
   rm -f "$tmp"
-  run $SUDO systemctl daemon-reload
+  # HOMEBOARD_IMAGE: building a ready-made SD card (image/build.sh), where nothing is running yet.
+  [ -n "${HOMEBOARD_IMAGE:-}" ] || run $SUDO systemctl daemon-reload
   run $SUDO systemctl enable homeboard
-  run $SUDO systemctl restart homeboard
+  [ -n "${HOMEBOARD_IMAGE:-}" ] || run $SUDO systemctl restart homeboard
   ok "service installed: $UNIT"
 else
   warn "systemd not available. Start the server yourself with:  node $DIR/server.js"
@@ -349,6 +351,25 @@ else
   warn "systemctl not found; the dashboard's reboot button will not work. Reboot with:  sudo reboot"
 fi
 
+say "Letting the dashboard switch remote login (SSH) on and off"
+if command -v raspi-config >/dev/null 2>&1; then
+  SSHFILE=/etc/sudoers.d/homeboard-ssh
+  SSHLINE="$USER_NAME ALL=(root) NOPASSWD: /usr/bin/raspi-config nonint do_ssh 0, /usr/bin/raspi-config nonint do_ssh 1"
+  if [ "$DRY" = 1 ]; then
+    printf '    [dry-run] write %s: %s\n' "$SSHFILE" "$SSHLINE"
+  else
+    tmp="$(mktemp)"
+    echo "$SSHLINE" >"$tmp"
+    if $SUDO visudo -c -f "$tmp" >/dev/null 2>&1; then
+      run $SUDO install -m 440 -o root -g root "$tmp" "$SSHFILE"
+      ok "the dashboard can now switch remote login on and off"
+    else
+      warn "Could not set this up safely; change remote login with:  sudo raspi-config"
+    fi
+    rm -f "$tmp"
+  fi
+fi
+
 say "Letting the screen ask for the Wi-Fi during the first setup"
 if command -v nmcli >/dev/null 2>&1; then
   WFFILE=/etc/sudoers.d/homeboard-wifi
@@ -382,6 +403,7 @@ else
 fi
 
 # ---------------------------------------------------------------- wrap up
+if [ -n "${HOMEBOARD_IMAGE:-}" ]; then say "Installed into the SD card image"; exit 0; fi
 PORT="$("$NODE_BIN" -e 'try{console.log(require(process.argv[1]).port||3000)}catch(e){console.log(3000)}' "$DIR/config.json" 2>/dev/null || echo 3000)"
 if [ "$DRY" = 0 ]; then
   up=0

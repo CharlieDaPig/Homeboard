@@ -79,6 +79,9 @@
   }
 
   // Run an action from a button: disable it while working, show errors as a toast.
+  // How to use remote login, once it is on.
+  const sshHelp = (st) => `On a computer, open a terminal and type: ${st.login}. ${st.password ? `The password is: ${st.password}` : 'The password is the one chosen for this Pi.'}`;
+
   async function run(btn, fn, okMessage) {
     if (btn) btn.disabled = true;
     try {
@@ -430,6 +433,7 @@
         { done: o.locationSet, text: 'Choose your weather location', go: 'weather', label: 'Set location' },
         { done: ct.mock || ct.calendars.length > 0, text: 'Add a calendar link', go: 'calendartasks', label: 'Add calendar' },
         { done: ct.mock || ct.todoist.set, text: 'Add your Todoist token', go: 'calendartasks', label: 'Add token' },
+        ...(o.ssh.supported ? [{ done: o.ssh.chosen, text: 'Remote login (SSH), for people who want to type commands on the Pi from another computer. Not sure? Leave it off.', optional: true, choices: [['Leave off', false], ['Turn on', true]] }] : []),
         { done: o.backgrounds.own, text: 'Add your own pictures (optional)', go: 'backgrounds', label: 'Add pictures', optional: true },
       ];
       const required = steps.filter((x) => !x.optional);
@@ -443,7 +447,11 @@
         h('div', { class: 'list setup' }, steps.map((x) => h('div', { class: 'item' },
           pill(x.done ? 'Done' : x.optional ? 'Optional' : 'To do', x.done ? 'good' : x.optional ? '' : 'warn'),
           h('div', { class: 'grow small-text' }, x.text),
-          x.done || x.locked ? null : h('a', { class: 'btn small primary', href: `#/${x.go}` }, x.label)))),
+          x.done || x.locked ? null : x.choices ? h('div', { class: 'row' }, x.choices.map(([label, on]) => btn(label, (e) => run(e.currentTarget, async () => {
+            const st = await api('PUT', '/ssh', { on });
+            paintSetup({ ...o, ssh: st });
+            toast(on ? `Remote login is on. ${sshHelp(st)} (The System tab shows this again.)` : 'Remote login stays off. You can change it on the System tab.', 'good');
+          }), 'btn small'))) : h('a', { class: 'btn small primary', href: `#/${x.go}` }, x.label)))),
         allRequired ? h('div', { class: 'row', style: { marginTop: '12px' } }, btn('Hide this box', () => {
           try {
             localStorage.setItem(hideKey, '1');
@@ -1056,6 +1064,17 @@
     };
     paintPassword();
 
+    // remote login (SSH)
+    const sshBox = h('div');
+    const paintSsh = (st) => sshBox.replaceChildren(st.supported
+      ? h('div', { class: 'form' },
+        h('div', { class: 'small-text' }, st.on ? `Remote login is on. ${sshHelp(st)}` : 'Remote login is off.'),
+        h('div', { class: 'row' }, btn(st.on ? 'Turn off' : 'Turn on', (e) => run(e.currentTarget, async () => {
+          paintSsh(await api('PUT', '/ssh', { on: !st.on }));
+        }), 'btn primary')))
+      : h('div', { class: 'small-text muted' }, 'Only available on a Raspberry Pi.'));
+    paintSsh(o.ssh);
+
     // automatic restart of the Pi: off by default
     const arBox = h('div');
     const paintAutoRestart = (r) => {
@@ -1168,6 +1187,7 @@
           o.canRestart ? confirmButton('Restart server', 'Really restart?', () => restart({ currentTarget: null }), 'btn danger') : h('span', { class: 'muted small-text' }, 'Restart is available when Homeboard runs as a background service (the normal Pi install).'),
           confirmButton('Reboot Pi', 'Really reboot?', () => rebootPi({ currentTarget: null }), 'btn danger'))),
         card('Automatic restart', 'Restarts the whole Pi at a time you choose, the same as pressing Reboot Pi. Homeboard opens again by itself after a few minutes. Pick a time when nobody is looking at the screen, because the monitor may light up briefly.', arBox),
+        card('Remote login (SSH)', 'Lets you type commands on the Pi from another computer on your network. Most people never need it.', sshBox),
         card('Password (optional)', null, pwBox)),
       card('Recent server messages', 'Updates every few seconds.', logBox)));
 
@@ -1601,6 +1621,8 @@
     $('#login').hidden = true;
     $('#app').hidden = false;
     S.overview = null;
+    // Only does something during the first setup: the Pi takes over this device's time zone.
+    await api('POST', '/timezone/from-browser', { timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }).catch(() => {});
     await render();
     poll();
   }

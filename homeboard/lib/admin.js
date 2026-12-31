@@ -4,7 +4,7 @@ const fs = require('fs');
 const { state, broadcast } = require('./state');
 const screenCount = () => [...state.clients].filter((r) => !r.isPreview).length;
 const { getWeather } = require('./weather');
-const { systemInfo, setTimezone, rebootPi } = require('./system');
+const { systemInfo, currentTimezone, setTimezone, syncTimezone, rebootPi } = require('./system');
 const { ValidationError } = require('./settings');
 const { HueError } = require('./hue');
 const backgrounds = require('./backgrounds');
@@ -12,7 +12,7 @@ const { MIN_LENGTH } = require('./auth');
 const pkg = require('../package.json');
 
 
-function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart }) {
+function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart, settingUp = () => false, ssh }) {
   const json = (res, status, body, headers = {}) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
     res.end(JSON.stringify(body));
@@ -148,6 +148,7 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
           settings: settings.editable(),
           power: await power.status(),
           system: await systemInfo(),
+          ssh: c.mock ? { supported: false, on: false, chosen: true } : await ssh.status(),
           canRestart: Boolean(process.env.INVOCATION_ID),
         });
       }
@@ -479,6 +480,16 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
         return json(res, 200, { ok: true });
       }
 
+      // ---- remote login (SSH) ----
+      if (method === 'PUT' && path === '/ssh') {
+        const body = await readJson(req);
+        try {
+          return json(res, 200, await ssh.set(body.on));
+        } catch (err) {
+          return fail(res, 400, err.message);
+        }
+      }
+
       // ---- automatic restart of the Pi ----
       if (method === 'GET' && path === '/auto-restart') return json(res, 200, autoRestart.status());
       if (method === 'PATCH' && path === '/auto-restart') {
@@ -495,6 +506,19 @@ function createAdmin({ settings, auth, calendars, todoist, data, isLocal, power,
       }
 
       // ---- time zone ----
+      // During the first setup the phone or computer opening the dashboard tells us its time zone, so nobody has to choose one.
+      if (method === 'POST' && path === '/timezone/from-browser') {
+        const { timezone: tz } = await readJson(req);
+        if (!settingUp() || typeof tz !== 'string' || tz === currentTimezone()) return json(res, 200, { ok: true, changed: false });
+        try {
+          await setTimezone(tz);
+        } catch (err) {
+          return fail(res, 400, err.message);
+        }
+        syncTimezone();
+        broadcast('reload');
+        return json(res, 200, { ok: true, changed: true });
+      }
       if (method === 'POST' && path === '/timezone') {
         if (cfg().mock) return fail(res, 400, 'Not available in mock mode.');
         const body = await readJson(req);

@@ -48,7 +48,7 @@ Open `http://homeboard.local` from any device on your home network. (Port 80 onl
 | **Weather** | Current conditions and 5-day forecast, refresh on demand, search for your city, or type coordinates; switch units. |
 | **Screen power** | Turn the monitor off and on automatically over HDMI-CEC (default: off at 10:00 PM, on at 7:00 AM), optional different weekend times, **Turn on now** / **Turn off now** buttons, **Check HDMI-CEC**, an optional Philips Hue smart plug that cuts the monitor's power too, and an optional link that lets diyHue (a Hue Bridge emulator) list the monitor as a Hue smart plug for the Hue app |
 | **Settings** | Clock format, language, weeks on the calendar, tasks title and count, how often each source is checked, and the Pi's time zone. Reset everything back to `config.json` in one click. |
-| **System** | Pi temperature, memory, storage, power/throttling flags, restart the server, reboot the Pi now or on a schedule (off by default), add, change or remove a dashboard password, and recent server messages. |
+| **System** | Pi temperature, memory, storage, power/throttling flags, restart the server, reboot the Pi now or on a schedule (off by default), switch remote login (SSH) on or off (also asked once in the setup checklist), add, change or remove a dashboard password, and recent server messages. |
 
 ### Screen on/off schedule
 
@@ -206,6 +206,7 @@ lib/power.js         Screen on/off schedule, manual override, retry logic (data/
 lib/autorestart.js   Optional scheduled restart of the Pi (data/restart.json)
 lib/hue.js           Philips Hue Bridge client for the optional smart plug (data/hue.json)
 lib/wifi.js          Wi-Fi list and connect for the first-run setup on the Pi's screen (nmcli)
+lib/ssh.js           Remote login (SSH) on or off, through raspi-config
 lib/frontdoor.js     Port 80: sends homeboard.local on to the dashboard
 lib/huelight.js      Answers diyHue on port 80 so the monitor appears as a Hue smart plug (data/huelight.json)
 lib/display.js       Switches the monitor: HDMI-CEC (cec-client), with wlopm / wlr-randr, xset or vcgencmd as the picture-only backup

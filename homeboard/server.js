@@ -22,6 +22,7 @@ const { Power } = require('./lib/power');
 const { Hue } = require('./lib/hue');
 const { HueLight } = require('./lib/huelight');
 const { FrontDoor } = require('./lib/frontdoor');
+const { Ssh } = require('./lib/ssh');
 const { Wifi } = require('./lib/wifi');
 const { AutoRestart } = require('./lib/autorestart');
 const { syncTimezone, rebootPi } = require('./lib/system');
@@ -113,7 +114,7 @@ const door = new FrontDoor({ target: base.port, host: base.host });
 const hueLight = new HueLight({ power, door });
 const wifi = new Wifi();
 const autoRestart = new AutoRestart({ reboot: rebootPi });
-const admin = createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart });
+const admin = createAdmin({ settings, auth, calendars, todoist, data, isLocal, power, hue, hueLight, autoRestart, settingUp, ssh: new Ssh() });
 
 // ---------------------------------------------------------------- screen API (/api/*)
 async function handleApi(req, res, url) {
@@ -141,6 +142,14 @@ async function handleApi(req, res, url) {
   if (route === '/api/setup') {
     const address = dashboardAddress();
     return send(res, 200, { pending: settingUp(), online: Boolean(address.number), local: isLocal(req), ...address });
+  }
+  if (route === '/api/screen/turn' && req.method === 'POST') {
+    if (!isLocal(req) || !settingUp()) return send(res, 403, { error: 'forbidden', message: 'Only on the Pi itself, during the first setup.' });
+    try {
+      return send(res, 200, { ok: true, turned: await display.turn((await readSmallJson(req)).direction) });
+    } catch (err) {
+      return send(res, 400, { error: 'turn', message: err.message });
+    }
   }
   if (route.startsWith('/api/wifi')) {
     if (!isLocal(req) || !settingUp()) return send(res, 403, { error: 'forbidden', message: 'Wi-Fi can only be set on the Pi itself, during the first setup.' });

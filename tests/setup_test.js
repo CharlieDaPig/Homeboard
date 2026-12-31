@@ -107,6 +107,29 @@ const nmcliError = (msg) => () => { throw new Error(msg); };
     assert.strictEqual(p.wanted(), 'off');
   });
 
+  await test('remote login: on, off, remembers the answer, and explains a missing permission', async () => {
+    const { Ssh } = lib('ssh.js');
+    const file = path.join(require('os').tmpdir(), `homeboard-ssh-${process.pid}.json`);
+    let on = false;
+    let allowed = false;
+    const exec = async (cmd, args) => {
+      if (cmd === 'systemctl') return { ok: on, out: on ? 'active' : 'inactive', err: '' };
+      if (!allowed) return { ok: false, out: '', err: 'sudo: a password is required' };
+      on = args.at(-1) === '0';
+      return { ok: true, out: '', err: '' };
+    };
+    const s = new Ssh({ exec, file, supported: () => true, readyMade: () => false });
+    assert.deepStrictEqual([(await s.status()).chosen, (await s.status()).password], [false, null]);
+    await assert.rejects(s.set(true), /installer/);
+    assert.strictEqual((await s.status()).chosen, false);
+    allowed = true;
+    assert.strictEqual((await s.set(true)).on, true);
+    const off = await s.set(false);
+    require('fs').rmSync(file);
+    assert.deepStrictEqual([off.on, off.chosen], [false, true]);
+    await assert.rejects(s.set('yes'));
+  });
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 })();
