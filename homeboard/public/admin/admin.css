@@ -32,16 +32,15 @@ code { background: var(--panel-2); border: 1px solid var(--line); border-radius:
 .small-text { font-size: 0.875rem; }
 
 /* ---- top bar and tabs ---- */
-.masthead { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line); }
+.masthead { position: sticky; top: 0; z-index: 5; container-type: inline-size; background: var(--panel); border-bottom: 1px solid var(--line); }
 .top, .tabs, main { max-width: calc(var(--content-width) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-block: 14px 10px; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; font-weight: 650; letter-spacing: 0.01em; }
 .logo { width: 18px; height: 26px; border: 2px solid var(--accent); border-radius: 4px; display: inline-block; position: relative; }
 .logo::after { content: ""; position: absolute; left: 2px; right: 2px; top: 3px; height: 6px; background: var(--accent); border-radius: 2px; opacity: 0.8; }
 .top-right { display: flex; align-items: center; gap: 10px; }
-.tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-.tabs::-webkit-scrollbar { display: none; }
-.tab { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 550; padding: 10px 14px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tab { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-weight: 550; padding: 10px 14px; border-radius: 8px 8px 0 0; border-bottom: 3px solid transparent; cursor: pointer; }
 .tab:hover { color: var(--text); background: var(--panel-2); }
 .tab[aria-current="page"] { color: var(--accent); border-bottom-color: var(--accent); background: rgba(90, 176, 255, 0.08); }
 main { container-type: inline-size; padding-block: var(--gutter) 32px; }
@@ -91,11 +90,19 @@ main { container-type: inline-size; padding-block: var(--gutter) 32px; }
 label.field, .fw { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; min-width: 0; }
 label.field { max-width: 34rem; font-size: 0.92rem; color: var(--muted); }
 label.field > span:first-child { font-weight: 550; color: var(--text); }
+/* Stretch the outer box in the grid. A percentage width can leave Safari's time input
+   wider than its column by the width of its padding and borders. */
 input:is([type="text"], [type="password"], [type="number"], [type="time"], [type="color"]), select, textarea {
-  width: 100%; min-width: 0; min-height: var(--control-height); margin: 0; padding: 9px 12px;
+  width: auto; min-width: 0; max-width: 100%; justify-self: stretch;
+  min-height: var(--control-height); margin: 0; padding: 9px 12px;
   border-radius: 9px; border: 1px solid var(--control-line); background: var(--bg); color: var(--text);
   font: inherit; font-size: 1rem; line-height: 1.4;
 }
+input[type="time"] {
+  -webkit-appearance: none; appearance: none;
+  height: var(--control-height); padding-block: 0; line-height: normal;
+}
+input[type="time"]::-webkit-date-and-time-value { min-width: 0; margin: 0; text-align: start; }
 /* Give native selects the same box and inset arrow across browsers. */
 select {
   appearance: none; cursor: pointer; text-overflow: ellipsis; padding-right: 2.5rem;
@@ -103,7 +110,7 @@ select {
   background-repeat: no-repeat; background-position: right 12px center;
 }
 @media (forced-colors: active) { select { appearance: auto; background-image: none; padding-right: 12px; } }
-input[type="color"] { width: 4rem; height: var(--control-height); padding: 5px; cursor: pointer; }
+input[type="color"] { width: 5.5rem; height: var(--control-height); padding: 5px; cursor: pointer; }
 input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 4px; }
 input[type="color"]::-moz-color-swatch { border: 0; border-radius: 4px; }
@@ -118,7 +125,10 @@ textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace
 .check { display: flex; gap: 10px; align-items: flex-start; color: var(--text); font-size: 0.95rem; cursor: pointer; }
 .check input[type="checkbox"] { margin-top: 0.16em; }
 .form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.form.cols { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); align-items: end; }
+/* Stack schedule fields until the card has room for the longest weekday and a time. */
+@container (min-width: 27rem) {
+  .form.cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+}
 .inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .inline2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .rangebox { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; font-variant-numeric: tabular-nums; }
@@ -165,6 +175,14 @@ h3.group:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .cropper .field { margin: 14px 0; }
 .cropper .hint { margin: 4px 0 14px 28px; }
 .crop-stage { width: min(100%, calc(50vh * var(--shape, 0.5625))); margin: 0 auto; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); cursor: grab; touch-action: none; user-select: none; }
+/* Let the preview shrink before the crop controls scroll out of view. */
+@supports (width: 1cqw) {
+  .cropper[open] { display: flex; flex-direction: column; container-type: inline-size; max-height: calc(100dvh - 24px); }
+  .crop-stage {
+    --fit-height: calc(100cqw / var(--shape, 0.5625));
+    width: auto; flex: 0 1 min(50svh, var(--fit-height)); min-height: min(144px, var(--fit-height)); align-self: center;
+  }
+}
 .crop-stage:active { cursor: grabbing; }
 .crop-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .thumb .meta { padding: 8px 10px 4px; font-size: 0.8rem; min-width: 0; }
@@ -255,17 +273,20 @@ details.more[open] > summary { margin-bottom: 10px; }
   .toasts { width: min(24rem, calc(100% - var(--gutter) * 2)); }
   main { padding-bottom: 6rem; }
 }
+@container (max-width: 46rem) {
+  .tabs { gap: 0; padding-inline: 6px; }
+  .tab { flex: 1 1 0; padding: 9px 4px; font-size: 0.9rem; }
+  /* Three tabs above, four below. Give the longer names room on each row. */
+  .tab:nth-child(-n+3) { flex: 0 0 28%; }
+  .tab:nth-child(3) { flex-basis: 44%; }
+  .tab[data-tab="power"] { flex-grow: 1.5; }
+}
 @media (max-width: 46rem) {
   :root { --gutter: 14px; }
   html { scroll-padding-top: 10rem; }
   .top { padding-block: 10px 8px; }
   .brand { font-size: 1rem; gap: 8px; }
   .top-right { gap: 6px; }
-  .tabs { flex-wrap: wrap; gap: 0; padding-inline: 6px; }
-  .tab { flex: 1 0 auto; padding: 9px 4px; font-size: 0.9rem; }
-  /* Three tabs above, four below, with extra room for Calendar & Tasks. */
-  .tab:nth-child(-n+3) { flex: 0 0 28%; }
-  .tab:nth-child(3) { flex-basis: 44%; }
   .card { padding: 16px; }
   .overview { grid-template-columns: minmax(0, 1fr); }
   .preview-wrap { max-width: 20rem; margin-inline: auto; }
@@ -277,6 +298,24 @@ details.more[open] > summary { margin-bottom: 10px; }
   .top:has(#logout:not([hidden])) { flex-wrap: wrap; gap: 4px; }
   .top-right:has(#logout:not([hidden])) { width: 100%; justify-content: space-between; }
   .cropper { padding: 14px; }
+}
+@media (max-width: 26rem), (max-height: 39rem) {
+  .cropper .field { margin: 8px 0; }
+  .cropper .hint { margin-bottom: 8px; }
   .cropper .row { gap: 6px; }
   .cropper .btn { padding-inline: 10px; }
+}
+@media (max-height: 32rem) {
+  .masthead { position: static; }
+  html { scroll-padding-top: 1rem; }
+}
+/* On a phone held sideways, keep the photo beside its controls. */
+@media (orientation: landscape) and (min-width: 34rem) and (max-height: 32rem) {
+  .cropper[open] {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(20rem, 70%), 1.4fr); column-gap: 18px;
+    width: min(50rem, calc(100% - 24px)); padding: 10px 14px;
+  }
+  .crop-stage { grid-row: 1 / span 6; min-height: 0; width: min(100%, calc((100svh - 56px) * var(--shape, 0.5625))); }
+  .cropper h2 + p { margin-bottom: 0; }
+  .cropper .field { margin-top: 4px; }
 }
